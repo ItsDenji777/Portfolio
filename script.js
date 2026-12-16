@@ -13,6 +13,8 @@ if (isMobile) {
 
 let appData = {};
 let devlogCache = null;
+const CONTRIB_API_URL = 'https://github-contributions-api.jogruber.de/v4/ItsDenji777?y=last';
+let contribCache = null;
 
 async function loadAppData() {
     try {
@@ -50,7 +52,7 @@ const APP_DEFS = {
     about: {
         title: 'About Me',
         icon: 'assets/svg/about.svg',
-        width: 440, height: 420, x: 80, y: 50,
+        width: 440, height: 500, x: 80, y: 50,
         content: () => {
             const data = appData.about;
             return `
@@ -62,6 +64,12 @@ const APP_DEFS = {
                     <p style="color:var(--text-dim);line-height:1.6;max-width:320px;">${data.bio}</p>
                     <div class="skills">
                         ${data.skills.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                    </div>
+                    <div class="contrib-section">
+                        <div class="contrib-header"><span class="contrib-count">…</span> Contributions in the last 6 months:</div>
+                        <div class="contrib-graph">
+                            <div class="contrib-loading">Loading…</div>
+                        </div>
                     </div>
                 </div>`;
         }
@@ -481,6 +489,10 @@ function launchApp(appId) {
 
     if (appId === 'devlog') {
         loadDevlogData(win);
+    }
+
+    if (appId === 'about') {
+        loadContribData(win);
     }
 
     win.style.opacity = '0';
@@ -968,6 +980,111 @@ async function loadDevlogData(win) {
 
     void timeline.offsetWidth;
     timeline.classList.add('slide-up');
+}
+
+async function fetchContributions() {
+    if (contribCache !== null) return contribCache;
+
+    const response = await fetch(CONTRIB_API_URL);
+    if (!response.ok) {
+        throw new Error(`Contributions API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    contribCache = Array.isArray(data.contributions) ? data.contributions : [];
+    return contribCache;
+}
+
+function parseContribDate(str) {
+    const [y, m, d] = str.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+}
+
+function formatContribDate(date) {
+    const y = date.getUTCFullYear();
+    const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(date.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+const CONTRIB_DAYS = 182; // ~6 months
+
+function buildRecentContributions(all) {
+    if (!all || all.length === 0) return null;
+
+    // Anchor the window on the latest date the API returned (~today).
+    const sorted = [...all].sort((a, b) => a.date.localeCompare(b.date));
+    const endDate = parseContribDate(sorted[sorted.length - 1].date);
+    const startDate = new Date(endDate);
+    startDate.setUTCDate(startDate.getUTCDate() - (CONTRIB_DAYS - 1));
+
+    const byDate = new Map();
+    for (const entry of sorted) {
+        if (entry && typeof entry.date === 'string') byDate.set(entry.date, entry);
+    }
+
+    const cells = [];
+    let total = 0;
+    const cursor = new Date(startDate);
+    for (let i = 0; i < CONTRIB_DAYS; i++) {
+        const key = formatContribDate(cursor);
+        const entry = byDate.get(key);
+        const count = entry?.count ?? 0;
+        const level = entry?.level ?? 0;
+        total += count;
+        cells.push({ date: key, count, level });
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+
+    return { startDate, cells, total };
+}
+
+function renderContributionGraph(container, { startDate, cells }) {
+    const grid = document.createElement('div');
+    grid.className = 'contrib-grid';
+
+    // Offset the first day to its weekday row (0 = Sunday, like GitHub).
+    const startWeekday = startDate.getUTCDay();
+    for (let i = 0; i < startWeekday; i++) {
+        const spacer = document.createElement('div');
+        spacer.className = 'contrib-cell contrib-empty';
+        grid.appendChild(spacer);
+    }
+
+    for (const cell of cells) {
+        const el = document.createElement('div');
+        el.className = 'contrib-cell';
+        el.dataset.level = String(cell.level);
+
+        const dateObj = parseContribDate(cell.date);
+        const niceDate = dateObj.toLocaleDateString(undefined, {
+            month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'
+        });
+        el.title = `${cell.count} contribution${cell.count === 1 ? '' : 's'} on ${niceDate}`;
+        grid.appendChild(el);
+    }
+
+    container.innerHTML = '';
+    container.appendChild(grid);
+}
+
+async function loadContribData(win) {
+    const graphEl = win.querySelector('.contrib-graph');
+    const countEl = win.querySelector('.contrib-count');
+    if (!graphEl) return;
+
+    try {
+        const all = await fetchContributions();
+        const data = buildRecentContributions(all);
+        if (!data) throw new Error('No contribution data available');
+
+        if (countEl) countEl.textContent = data.total;
+        renderContributionGraph(graphEl, data);
+    } catch (err) {
+        console.error('Failed to load contributions:', err);
+        if (countEl) countEl.textContent = '—';
+        graphEl.innerHTML = `<div class="contrib-error">Couldn't load contributions · <a href="https://github.com/ItsDenji777" target="_blank" rel="noopener noreferrer">view on GitHub ↗</a></div>`;
+    }
 }
 
 (function() {
