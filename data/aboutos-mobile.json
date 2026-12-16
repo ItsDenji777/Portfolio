@@ -1,0 +1,15 @@
+{
+    "osName": "DenjiOS",
+    "edition": "Touch",
+    "version": "1.0",
+    "description": "A touch-first pocket edition of my portfolio...",
+    "footer": "Built with<img class='love' src='assets/svg/heart.svg'>by Denji",
+    "systemInfo": [
+        { "label": "Model", "value": "static:DenjiPhone 1" },
+        { "label": "Chip", "value": "static:Denji A∞" },
+        { "label": "RAM", "value": "static:Yes Please!" },
+        { "label": "Storage", "value": "static:Too Much" },
+        { "label": "Battery Health", "value": "static:Amazing" },
+        { "label": "Why so stacked?", "value": "static:Cause i can >:3" }
+    ]
+}

@@ -46,6 +46,14 @@ async function loadAppData() {
             systemInfo: []
         };
     }
+
+    // Mobile-specific About data (optional — desktop data is used as fallback)
+    try {
+        const res = await fetch('data/aboutos-mobile.json');
+        if (res.ok) appData.aboutosMobile = await res.json();
+    } catch (err) {
+        console.warn('[aboutos] No mobile variant found, using desktop data.');
+    }
 }
 
 const APP_DEFS = {
@@ -176,11 +184,10 @@ const APP_DEFS = {
     },
     aboutos: {
         title: 'About This OS',
+        mobileTitle: 'Phone Info',
         icon: 'assets/svg/aboutos.svg',
         width: 360, height: 360, x: 250, y: 120,
         content: () => {
-            const data = appData.aboutos || {};
-
             const resolveValue = (val) => {
                 if (typeof val === 'string' && val.startsWith('static:')) return val.slice(7);
                 switch (val) {
@@ -193,6 +200,9 @@ const APP_DEFS = {
                 }
             };
 
+            const useMobile = isMobile && appData.aboutosMobile;
+            const data = useMobile ? appData.aboutosMobile : (appData.aboutos || {});
+
             const systemInfo = data.systemInfo || [];
             const rows = systemInfo.length > 0
                 ? systemInfo.map(row => `
@@ -202,6 +212,16 @@ const APP_DEFS = {
                     </div>
                 `).join('')
                 : `<div class="system-row" style="color:var(--red);">⚠️ No system information loaded</div>`;
+
+            if (useMobile) {
+                return `
+                    <div class="aboutos-content aboutos-mobile">
+                        <h3>${data.osName || 'DenjiOS'} <span class="aboutos-edition">${data.edition || 'Touch'}</span> ${data.version || '1.0'}</h3>
+                        <p class="aboutos-desc">${data.description || '...'}</p>
+                        <div class="system-info">${rows}</div>
+                        <p class="aboutos-footer">${data.footer || ''}</p>
+                    </div>`;
+            }
 
             return `
                 <div class="aboutos-content">
@@ -278,7 +298,11 @@ async function finishBoot() {
     await loadAppData();
     await preloadAssets();
 
-    initDesktop();
+    if (isMobile) {
+        initMobile();
+    } else {
+        initDesktop();
+    }
 
     for (let i = 0; i < 4; i++) {
         await new Promise(r => requestAnimationFrame(r));
@@ -1161,6 +1185,7 @@ function hideContribTooltip() {
 }
 
 function bindContribTooltip(container) {
+    if (isMobile) return;
     if (container.dataset.contribTooltipBound === '1') return;
     container.dataset.contribTooltipBound = '1';
 
@@ -1224,8 +1249,11 @@ async function loadContribData(win) {
 
 function updateClock() {
     const now = new Date();
-    document.getElementById('taskbar-time').textContent = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    const timeStr = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    document.getElementById('taskbar-time').textContent = timeStr;
     document.getElementById('taskbar-date').textContent = now.toLocaleDateString([], {month:'short', day:'numeric'});
+    const mobileClock = document.getElementById('mobile-clock');
+    if (mobileClock) mobileClock.textContent = timeStr;
 }
 updateClock(); setInterval(updateClock, 1000);
 
@@ -1251,7 +1279,12 @@ function preloadAssets() {
         'assets/svg/socials/twitter.svg',
         'assets/svg/socials/telegram.svg',
         'assets/svg/socials/instagram.svg',
-        'assets/svg/heart.svg'
+        'assets/svg/heart.svg',
+        'assets/svg/mobile/battery.svg',
+        'assets/svg/mobile/airplane.svg',
+        'assets/svg/mobile/home.svg',
+        'assets/svg/mobile/back.svg',
+        'assets/svg/mobile/recents.svg',
     ];
 
     const uiImages = [
@@ -1305,6 +1338,391 @@ function initDesktop() {
     initStartMenu();
 }
 
-if (!isMobile) {
-    runBoot();
+/* ============================================================
+   MOBILE UI
+   ============================================================ */
+
+const MOBILE_APPS = ['about', 'projects', 'techstack', 'devlog', 'contact', 'aboutos'];
+
+const mobileState = {
+    openApps: new Map(), // appId -> { el, minimizing }
+    currentApp: null,
+    recentsOpen: false,
+    lastBackPress: 0
+};
+
+const mobileEls = {};
+let recentsAnim = null;
+
+function initMobile() {
+    mobileEls.home = document.getElementById('mobile-home');
+    mobileEls.appView = document.getElementById('mobile-app-view');
+    mobileEls.recents = document.getElementById('mobile-recents');
+    mobileEls.recentsCards = document.getElementById('mobile-recents-cards');
+    mobileEls.appGrid = document.getElementById('mobile-app-grid');
+    mobileEls.clock = document.getElementById('mobile-clock');
+
+    buildMobileHomeIcons();
+    initMobileNav();
 }
+
+function buildMobileHomeIcons() {
+    mobileEls.appGrid.innerHTML = '';
+    MOBILE_APPS.forEach(appId => {
+        const def = APP_DEFS[appId];
+        const btn = document.createElement('button');
+        btn.className = 'mobile-app-icon';
+        btn.dataset.app = appId;
+        const label = (isMobile && def.mobileTitle) ? def.mobileTitle : def.title;
+        btn.innerHTML = `
+            <div class="mobile-app-icon-mask" style="mask-image: url('${def.icon}'); -webkit-mask-image: url('${def.icon}');"></div>
+            <span>${label}</span>
+        `;
+        btn.addEventListener('click', () => {
+            const iconEl = btn.querySelector('.mobile-app-icon-mask');
+            openMobileApp(appId, iconEl.getBoundingClientRect());
+        });
+        mobileEls.appGrid.appendChild(btn);
+    });
+}
+
+function initMobileNav() {
+    document.getElementById('mobile-btn-recents').addEventListener('click', () => {
+        if (mobileState.recentsOpen) closeMobileRecents();
+        else openMobileRecents();
+    });
+    document.getElementById('mobile-btn-home').addEventListener('click', goMobileHome);
+    document.getElementById('mobile-btn-back').addEventListener('click', mobileBackPress);
+    document.getElementById('mobile-recents-close-all').addEventListener('click', closeAllMobileApps);
+}
+
+function getMobileAppIconRect(appId) {
+    const icon = mobileEls.appGrid?.querySelector(`.mobile-app-icon[data-app="${appId}"] .mobile-app-icon-mask`);
+    if (icon) return icon.getBoundingClientRect();
+    return {
+        left: window.innerWidth / 2 - 12,
+        top: window.innerHeight / 2 - 12,
+        width: 24,
+        height: 24
+    };
+}
+
+function createMobileAppElement(appId) {
+    const def = APP_DEFS[appId];
+    const headerTitle = (isMobile && def.mobileTitle) ? def.mobileTitle : def.title;
+    const el = document.createElement('div');
+    el.className = 'mobile-app';
+    el.dataset.app = appId;
+    el.innerHTML = `
+        <div class="mobile-app-header">${headerTitle}</div>
+        <div class="mobile-app-content">${def.content()}</div>
+    `;
+    mobileEls.appView.appendChild(el);
+
+    if (appId === 'devlog') loadDevlogData(el);
+    if (appId === 'about') loadContribData(el);
+
+    return el;
+}
+
+function setMobileTransformOrigin(el, fromRect) {
+    const appRect = el.getBoundingClientRect();
+    if (!appRect.width || !appRect.height) {
+        return { scale: 0.15 };
+    }
+
+    const originX = ((fromRect.left + fromRect.width / 2 - appRect.left) / appRect.width) * 100;
+    const originY = ((fromRect.top + fromRect.height / 2 - appRect.top) / appRect.height) * 100;
+    const scale = Math.max(fromRect.width / appRect.width, 0.12);
+
+    el.style.transformOrigin = `${originX}% ${originY}%`;
+    return { scale };
+}
+
+function animateMobileAppIn(el, fromRect) {
+    if (!el.animate) return;
+    if (el.getAnimations) el.getAnimations().forEach(a => a.cancel());
+
+    const { scale } = setMobileTransformOrigin(el, fromRect);
+
+    const anim = el.animate(
+        [
+            { transform: `scale(${scale})`, opacity: 0.4 },
+            { transform: 'scale(1)', opacity: 1 }
+        ],
+        {
+            duration: 280,
+            easing: 'cubic-bezier(0.22, 0.9, 0.28, 1)' // smooth ease-out, no bounce
+        }
+    );
+
+    anim.onfinish = () => {
+        el.style.transformOrigin = '';
+    };
+}
+
+function animateMobileAppOut(el, targetRect, onDone) {
+    if (!el.animate) { onDone && onDone(); return; }
+    if (el.getAnimations) el.getAnimations().forEach(a => a.cancel());
+
+    const { scale } = setMobileTransformOrigin(el, targetRect);
+
+    const anim = el.animate(
+        [
+            { transform: 'scale(1)', opacity: 1 },
+            { transform: `scale(${scale})`, opacity: 0.4 }
+        ],
+        {
+            duration: 220,
+            easing: 'cubic-bezier(0.4, 0, 0.6, 1)'
+        }
+    );
+
+    anim.onfinish = () => {
+        el.style.transformOrigin = '';
+        onDone && onDone();
+    };
+}
+
+function openMobileApp(appId, fromRect) {
+    if (!APP_DEFS[appId]) return;
+    if (mobileState.recentsOpen) closeMobileRecents();
+    if (!fromRect) fromRect = getMobileAppIconRect(appId);
+
+    // Hide other apps instantly
+    mobileState.openApps.forEach((entry, id) => {
+        if (id !== appId) entry.el.style.display = 'none';
+    });
+
+    let entry = mobileState.openApps.get(appId);
+    if (entry) {
+        if (entry.el.getAnimations) entry.el.getAnimations().forEach(a => a.cancel());
+        entry.minimizing = false;
+    } else {
+        const el = createMobileAppElement(appId);
+        entry = { el, minimizing: false };
+        mobileState.openApps.set(appId, entry);
+    }
+
+    mobileState.currentApp = appId;
+    entry.el.style.display = 'flex';
+    mobileEls.appView.style.display = 'block';
+
+    animateMobileAppIn(entry.el, fromRect);
+}
+
+function minimizeMobileApp(appId) {
+    const entry = mobileState.openApps.get(appId);
+    if (!entry || mobileState.currentApp !== appId || entry.minimizing) return;
+
+    entry.minimizing = true;
+    const el = entry.el;
+    const iconRect = getMobileAppIconRect(appId);
+
+    animateMobileAppOut(el, iconRect, () => {
+        entry.minimizing = false;
+        el.style.display = 'none';
+        if (mobileState.currentApp === appId) {
+            mobileState.currentApp = null;
+            mobileEls.appView.style.display = 'none';
+        }
+        updateMobileRecentsUI();
+    });
+}
+
+function removeMobileApp(appId) {
+    const entry = mobileState.openApps.get(appId);
+    if (!entry) return;
+    if (entry.el.getAnimations) entry.el.getAnimations().forEach(a => a.cancel());
+    entry.el.remove();
+    mobileState.openApps.delete(appId);
+    if (mobileState.currentApp === appId) {
+        mobileState.currentApp = null;
+        mobileEls.appView.style.display = 'none';
+    }
+    updateMobileRecentsUI();
+}
+
+function goMobileHome() {
+    if (mobileState.recentsOpen) closeMobileRecents();
+    if (mobileState.currentApp) minimizeMobileApp(mobileState.currentApp);
+}
+
+function mobileBackPress() {
+    const now = performance.now();
+    const isDouble = (now - mobileState.lastBackPress) < 450;
+
+    if (mobileState.recentsOpen) {
+        closeMobileRecents();
+        mobileState.lastBackPress = 0;
+        return;
+    }
+
+    if (mobileState.currentApp) {
+        mobileState.lastBackPress = now;
+        if (isDouble) {
+            mobileState.lastBackPress = 0;
+            goMobileHome();
+        }
+        // Single press does nothing — app stays open
+        return;
+    }
+
+    mobileState.lastBackPress = now;
+}
+
+function openMobileRecents() {
+    updateMobileRecentsUI();
+    mobileEls.recents.style.display = 'flex';
+    mobileState.recentsOpen = true;
+
+    if (recentsAnim) recentsAnim.cancel();
+    recentsAnim = mobileEls.recents.animate(
+        [
+            { transform: 'translateY(100%)', opacity: 0.7 },
+            { transform: 'translateY(0)', opacity: 1 }
+        ],
+        { duration: 260, easing: 'cubic-bezier(0.2, 0.85, 0.25, 1)' }
+    );
+}
+
+function closeMobileRecents() {
+    if (!mobileState.recentsOpen) return;
+    mobileState.recentsOpen = false;
+
+    if (recentsAnim) recentsAnim.cancel();
+    const anim = mobileEls.recents.animate(
+        [
+            { transform: 'translateY(0)', opacity: 1 },
+            { transform: 'translateY(100%)', opacity: 0 }
+        ],
+        { duration: 220, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' }
+    );
+    recentsAnim = anim;
+    anim.onfinish = () => {
+        if (!mobileState.recentsOpen) {
+            mobileEls.recents.style.display = 'none';
+        }
+    };
+}
+
+function updateMobileRecentsUI() {
+    const container = mobileEls.recentsCards;
+    if (!container) return;
+
+    container.innerHTML = '';
+
+    if (mobileState.openApps.size === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'mobile-recents-empty';
+        empty.textContent = 'No background apps';
+        container.appendChild(empty);
+        return;
+    }
+
+    const appIds = Array.from(mobileState.openApps.keys()).reverse();
+
+    appIds.forEach(appId => {
+        const def = APP_DEFS[appId];
+        const card = document.createElement('div');
+        card.className = 'recents-card';
+        card.dataset.app = appId;
+        const cardTitle = (isMobile && def.mobileTitle) ? def.mobileTitle : def.title;
+        card.innerHTML = `
+            <div class="recents-card-icon" style="mask-image: url('${def.icon}'); -webkit-mask-image: url('${def.icon}');"></div>
+            <div class="recents-card-title">${cardTitle}</div>
+            <button class="recents-card-close" title="Close ${def.title}">
+                <div class="recents-close-icon" style="mask-image: url('assets/svg/close.svg'); -webkit-mask-image: url('assets/svg/close.svg');"></div>
+            </button>
+        `;
+
+        
+
+        card.addEventListener('click', e => {
+            if (e.target.closest('.recents-card-close')) return;
+            const rect = card.getBoundingClientRect();
+            closeMobileRecents();
+            openMobileApp(appId, rect);
+        });
+
+        card.querySelector('.recents-card-close').addEventListener('click', e => {
+            e.stopPropagation();
+            animateRecentsCardClose(card, () => {
+                removeMobileApp(appId);
+            });
+        });
+
+        container.appendChild(card);
+    });
+}
+
+function animateRecentsCardClose(card, onDone) {
+    const height = card.offsetHeight;
+    const style = getComputedStyle(card);
+    const marginBottom = parseFloat(style.marginBottom) || 0;
+    const paddingTop = parseFloat(style.paddingTop) || 0;
+    const paddingBottom = parseFloat(style.paddingBottom) || 0;
+
+    card.style.overflow = 'hidden';
+    card.style.pointerEvents = 'none';
+
+    const anim = card.animate(
+        [
+            {
+                transform: 'translateX(0)',
+                opacity: 1,
+                maxHeight: height + 'px',
+                marginBottom: marginBottom + 'px',
+                paddingTop: paddingTop + 'px',
+                paddingBottom: paddingBottom + 'px',
+                borderTopWidth: '2px',
+                borderBottomWidth: '2px'
+            },
+            {
+                transform: 'translateX(110%)',
+                opacity: 0,
+                maxHeight: '0px',
+                marginBottom: '0px',
+                paddingTop: '0px',
+                paddingBottom: '0px',
+                borderTopWidth: '0px',
+                borderBottomWidth: '0px'
+            }
+        ],
+        { duration: 260, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
+    );
+    anim.onfinish = () => { onDone && onDone(); };
+}
+
+function closeAllMobileApps() {
+    const cards = Array.from(mobileEls.recentsCards.querySelectorAll('.recents-card'));
+
+    if (cards.length === 0) {
+        mobileState.openApps.forEach(entry => entry.el.remove());
+        mobileState.openApps.clear();
+        mobileState.currentApp = null;
+        mobileEls.appView.style.display = 'none';
+        closeMobileRecents();
+        return;
+    }
+
+    let remaining = cards.length;
+
+    cards.forEach((card, i) => {
+        setTimeout(() => {
+            animateRecentsCardClose(card, () => {
+                remaining--;
+                if (remaining === 0) {
+                    mobileState.openApps.forEach(entry => entry.el.remove());
+                    mobileState.openApps.clear();
+                    mobileState.currentApp = null;
+                    mobileEls.appView.style.display = 'none';
+                    closeMobileRecents();
+                    setTimeout(() => updateMobileRecentsUI(), 240);
+                }
+            });
+        }, i * 50);
+    });
+}
+
+runBoot();

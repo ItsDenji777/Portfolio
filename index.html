@@ -112,7 +112,7 @@
     <meta name="theme-color" content="#1d1d2d">
     
     <!-- Styles / Scripts -->
-    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/style.css?v=2">
     <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -130,14 +130,40 @@
     </script>
 </head>
 <body>
-    <div id="mobile-message">
-        <img src="assets/images/os_alert.png" alt="DenjiOS logo" class="mobile-logo">
-        <h1>DENJI<span class="os-tag">OS</span></h1>
-        <p>Mobile UI hasn't been implemented yet!</p>
-        <p>Refer to my GitHub page for my resume and projects.</p>
-        <a href="https://github.com/ItsDenji777" target="_blank" rel="noopener" class="mobile-link">
-            <span>github.com/ItsDenji777</span>
-        </a>
+    <div id="mobile-os">
+        <div id="mobile-status-bar">
+            <div id="mobile-clock">12:00</div>
+            <div class="mobile-status-icons">
+                <div class="mobile-status-icon" style="mask-image: url('assets/svg/mobile/airplane.svg'); -webkit-mask-image: url('assets/svg/mobile/airplane.svg');" title="Airplane Mode"></div>
+                <div class="mobile-status-icon" style="mask-image: url('assets/svg/mobile/battery.svg'); -webkit-mask-image: url('assets/svg/mobile/battery.svg');" title="Battery"></div>
+            </div>
+        </div>
+
+        <div id="mobile-home">
+            <div class="mobile-app-grid" id="mobile-app-grid"></div>
+        </div>
+
+        <div id="mobile-app-view"></div>
+
+        <div id="mobile-recents">
+            <div class="mobile-recents-header">
+                <span>Background Apps</span>
+                <button id="mobile-recents-close-all">Close All</button>
+            </div>
+            <div class="mobile-recents-cards" id="mobile-recents-cards"></div>
+        </div>
+
+        <div id="mobile-nav-bar">
+            <button class="mobile-nav-btn" id="mobile-btn-recents" title="Open Background Apps">
+                <div class="mobile-nav-icon" style="mask-image: url('assets/svg/mobile/recents.svg'); -webkit-mask-image: url('assets/svg/mobile/recents.svg');"></div>
+            </button>
+            <button class="mobile-nav-btn" id="mobile-btn-home" title="Home">
+                <div class="mobile-nav-icon" style="mask-image: url('assets/svg/mobile/home.svg'); -webkit-mask-image: url('assets/svg/mobile/home.svg');"></div>
+            </button>
+            <button class="mobile-nav-btn" id="mobile-btn-back" title="Back">
+                <div class="mobile-nav-icon" style="mask-image: url('assets/svg/mobile/back.svg'); -webkit-mask-image: url('assets/svg/mobile/back.svg');"></div>
+            </button>
+        </div>
     </div>
 
     <div id="wallpaper"></div>
@@ -204,6 +230,6 @@
         </div>
     </div>
 
-    <script src="script.js" defer></script>
+    <script src="script.js?v=2" defer></script>
 </body>
 </html>
