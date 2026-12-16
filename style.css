@@ -1476,8 +1476,12 @@ textarea,
 }
 
 .contrib-graph {
+    --contrib-cell: 12px;
+    --contrib-gap: 2px;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
 }
 
 .contrib-loading,
@@ -1524,6 +1528,76 @@ textarea,
 .contrib-cell:not(.contrib-empty):hover {
     outline: 1px solid var(--accent-light);
     outline-offset: -1px;
+}
+
+.contrib-months {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--contrib-cell);
+    gap: var(--contrib-gap);
+    width: max-content;
+    height: 12px;
+}
+
+.contrib-month {
+    font-size: 9px;
+    line-height: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    overflow: visible;
+    text-align: left;
+}
+
+.contrib-legend {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.3px;
+    align-self: flex-end;
+}
+
+.contrib-legend-cells {
+    display: flex;
+    gap: 2px;
+}
+
+.contrib-legend-cell {
+    width: 8px;
+    height: 8px;
+    border-radius: 0;
+    background: var(--contrib-0);
+}
+
+.contrib-legend-cell[data-level="0"] { background: var(--contrib-0); }
+.contrib-legend-cell[data-level="1"] { background: var(--contrib-1); }
+.contrib-legend-cell[data-level="2"] { background: var(--contrib-2); }
+.contrib-legend-cell[data-level="3"] { background: var(--contrib-3); }
+.contrib-legend-cell[data-level="4"] { background: var(--contrib-4); }
+
+.contrib-tooltip {
+    position: fixed;
+    z-index: 4000;
+    background: var(--crust);
+    color: var(--text-main);
+    outline: 2px solid var(--accent);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    padding: 5px 9px;
+    font-family: 'Monocraft', monospace;
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.contrib-tooltip.visible {
+    opacity: 1;
+    visibility: visible;
 }
 
 #mobile-message {
