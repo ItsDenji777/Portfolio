@@ -169,6 +169,9 @@ const APP_DEFS = {
                     <div class="social-btn" onclick="window.open('https://github.com/ItsDenji777', '_blank')">
                         <div class="social-btn-icon" id="github" style="mask-image: url('assets/svg/socials/github.svg'); -webkit-mask-image: url('assets/svg/socials/github.svg');"></div>
                     </div>
+                    <div class="social-btn" onclick="window.open('https://www.linkedin.com/in/kasraseydi/', '_blank')">
+                        <div class="social-btn-icon" id="linkedin" style="mask-image: url('assets/svg/socials/linkedin.svg'); -webkit-mask-image: url('assets/svg/socials/linkedin.svg');"></div>
+                    </div>
                     <div class="social-btn" onclick="window.open('https://x.com/DenjisWorkspace', '_blank')">
                         <div class="social-btn-icon" id="twitter" style="mask-image: url('assets/svg/socials/twitter.svg'); -webkit-mask-image: url('assets/svg/socials/twitter.svg');"></div>
                     </div>
