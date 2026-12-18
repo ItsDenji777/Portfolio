@@ -95,12 +95,15 @@
     <meta property="og:description" content="Kasra Seydi's developer portfolio — explore DenjiOS, software projects, web development, programming, and more.">
     <meta property="og:site_name" content="DenjiOS">
     <meta property="og:image" content="https://kasra-seydi.ir/assets/images/os_pixelated.png">
+    <meta property="og:image:alt" content="DenjiOS pixel logo">
+    <meta property="og:locale" content="en_US">
 
     <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Kasra Seydi — Developer Portfolio | DenjiOS">
     <meta name="twitter:description" content="Kasra Seydi's developer portfolio — explore DenjiOS, software projects, web development, programming, and more.">
     <meta name="twitter:image" content="https://kasra-seydi.ir/assets/images/os_pixelated.png">
+    <meta name="twitter:image:alt" content="DenjiOS pixel logo">
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="/assets/favicons/favicon-96x96.png?v=1" sizes="96x96">
@@ -112,11 +115,14 @@
     <meta name="theme-color" content="#1d1d2d">
     
     <!-- Styles / Scripts -->
-    <link rel="stylesheet" href="/style.css?v=2">
-    <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="stylesheet" href="/style.css?v=3">
+    <link rel="preload" href="/assets/fonts/Monocraft.ttf" as="font" type="font/ttf" crossorigin/>
+    <!-- Pin CDN versions so deployments are reproducible and don't silently change. -->
+    <script src="https://unpkg.com/@lottiefiles/lottie-player@2.0.12/dist/lottie-player.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@18.4.2/lib/marked.umd.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js" defer></script>
 
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -125,7 +131,13 @@
         "@type": "Person",
         "name": "Kasra Seydi",
         "url": "https://kasra-seydi.ir/",
-        "jobTitle": "Software Developer"
+        "jobTitle": "Software Developer",
+        "sameAs": [
+            "https://github.com/ItsDenji777",
+            "https://x.com/DenjisWorkspace",
+            "https://t.me/ItsDenji777",
+            "https://instagram.com/its.denji777"
+        ]
     }
     </script>
 </head>
@@ -230,6 +242,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=2" defer></script>
+    <script src="script.js?v=3" defer></script>
 </body>
 </html>

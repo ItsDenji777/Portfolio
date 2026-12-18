@@ -254,9 +254,19 @@ const bootLottie = document.getElementById('boot-lottie');
 bootScreen.addEventListener('contextmenu', e => e.preventDefault());
 
 let bootFinished = false;
+let bootAnimationFinished = false;
+let appReady = false;
 let bootTimeoutId = null;
 
 function createLottie() {
+    // The player script is deferred before script.js, but keep a safe fallback
+    // in case the CDN is unavailable or the custom element fails to register.
+    if (!customElements.get('lottie-player')) {
+        console.warn('[boot] Lottie player unavailable — skipping boot animation.');
+        markBootAnimationFinished();
+        return;
+    }
+
     const player = document.createElement('lottie-player');
     player.setAttribute('src', 'assets/lottie/loading.json');
     player.setAttribute('background', 'transparent');
@@ -265,32 +275,23 @@ function createLottie() {
     player.setAttribute('autoplay', '');
     player.setAttribute('style', 'width: 100%; height: 100%;');
 
-    player.addEventListener('complete', () => {
-        finishBoot();
-    });
-
+    player.addEventListener('complete', markBootAnimationFinished, { once: true });
     player.addEventListener('error', () => {
         console.warn('[boot] Lottie failed to load — skipping boot animation.');
-        finishBoot();
-    });
+        markBootAnimationFinished();
+    }, { once: true });
 
     bootLottie.appendChild(player);
 }
 
-async function runBoot() {
-    createLottie();
-    bootLogo.classList.add('visible');
-    bootLogoText.classList.add('visible');
-    bootLottie.classList.add('visible');
-
-    bootTimeoutId = setTimeout(() => {
-        console.warn('[boot] Boot animation timed out — forcing completion.');
-        finishBoot();
-    }, 8000);
+function markBootAnimationFinished() {
+    if (bootAnimationFinished) return;
+    bootAnimationFinished = true;
+    maybeFinishBoot();
 }
 
 async function finishBoot() {
-    if (bootFinished) return;
+    if (bootFinished || !appReady || !bootAnimationFinished) return;
     bootFinished = true;
 
     if (bootTimeoutId !== null) {
@@ -298,25 +299,50 @@ async function finishBoot() {
         bootTimeoutId = null;
     }
 
-    await loadAppData();
-    await preloadAssets();
-
     if (isMobile) {
         initMobile();
     } else {
         initDesktop();
     }
 
-    for (let i = 0; i < 4; i++) {
-        await new Promise(r => requestAnimationFrame(r));
+    // Give the browser a few frames to lay out the initialized interface
+    // before fading away the boot screen.
+    for (let i = 0; i < 2; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
     }
 
     void document.getElementById('desktop').offsetHeight;
-
-    await new Promise(r => setTimeout(r, 20));
-
     bootScreen.classList.add('hidden');
     document.body.style.cursor = 'default';
+}
+
+function maybeFinishBoot() {
+    if (appReady && bootAnimationFinished) {
+        void finishBoot();
+    }
+}
+
+function runBoot() {
+    bootLogo.classList.add('visible');
+    bootLogoText.classList.add('visible');
+    bootLottie.classList.add('visible');
+
+    // Load data and preload its assets while the boot animation is playing.
+    // Previously these tasks only started after the animation had completed.
+    loadAppData()
+        .then(() => preloadAssets())
+        .catch(error => console.error('[boot] Startup preparation failed:', error))
+        .finally(() => {
+            appReady = true;
+            maybeFinishBoot();
+        });
+
+    createLottie();
+
+    bootTimeoutId = setTimeout(() => {
+        console.warn('[boot] Boot animation timed out — continuing when app data is ready.');
+        markBootAnimationFinished();
+    }, 8000);
 }
 
 const windowsContainer = document.getElementById('windows-container');
