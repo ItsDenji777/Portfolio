@@ -1308,6 +1308,7 @@ function preloadAssets() {
         'assets/svg/socials/twitter.svg',
         'assets/svg/socials/telegram.svg',
         'assets/svg/socials/instagram.svg',
+        'assets/svg/socials/linkedin.svg',
         'assets/svg/heart.svg',
         'assets/svg/mobile/battery.svg',
         'assets/svg/mobile/airplane.svg',

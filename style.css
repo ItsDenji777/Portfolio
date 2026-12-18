@@ -1848,6 +1848,10 @@ textarea,
 
 /* ----- Recents (Background Apps) ----- */
 
+/* #mobile-btn-recents {
+    rotate: 90deg
+} */
+
 #mobile-recents {
     position: absolute;
     top: var(--mobile-status-height);
