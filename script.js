@@ -3,6 +3,27 @@ const DEVLOG_API_URL = 'https://devlog-api.denjisworkspace.workers.dev/devlogs';
 const MOBILE_MQ = window.matchMedia('(pointer: coarse) and (hover: none)');
 let isMobile = MOBILE_MQ.matches;
 
+/* Seasonal Snow */
+
+function isSnowSeason(now = new Date()) {
+    // 5 days before Dec 25 (Dec 20) through 6 days after Dec 25 (Dec 31)
+    return now.getMonth() === 11 && now.getDate() >= 20;
+}
+
+(function maybeLoadSnow() {
+    // ?snow in the URL forces it on for testing
+    const force = new URLSearchParams(window.location.search).has('snow');
+    if (!force && !isSnowSeason()) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.getElementById('snow-script')) return;
+
+    const script = document.createElement('script');
+    script.id = 'snow-script';
+    script.src = 'snow.js?v=1';
+    script.async = true;
+    document.head.appendChild(script);
+})();
+
 function applyMobileBodyStyles() {
     if (isMobile) {
         document.body.style.cursor = 'default';
