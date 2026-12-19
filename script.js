@@ -1,14 +1,20 @@
 const DEVLOG_API_URL = 'https://devlog-api.denjisworkspace.workers.dev/devlogs';
 
-const isMobile = window.matchMedia('(max-width: 900px), (pointer: coarse) and (hover: none)').matches;
+const MOBILE_MQ = window.matchMedia('(pointer: coarse) and (hover: none)');
+let isMobile = MOBILE_MQ.matches;
 
-if (isMobile) {
-    window.addEventListener('DOMContentLoaded', () => {
+function applyMobileBodyStyles() {
+    if (isMobile) {
         document.body.style.cursor = 'default';
         document.body.style.overflow = 'auto';
-    });
-} else {
-    // Normal desktop flow
+    } else {
+        document.body.style.cursor = '';
+        document.body.style.overflow = '';
+    }
+}
+
+if (isMobile) {
+    window.addEventListener('DOMContentLoaded', applyMobileBodyStyles);
 }
 
 let appData = {};
@@ -418,7 +424,7 @@ function setupWindowEvents(win, appId) {
     win.addEventListener('mousedown', () => { focusWindow(appId); closeStartMenu(); contextMenu.style.display='none'; });
     win.querySelector('.win-close').addEventListener('click', e => { e.stopPropagation(); closeWindow(appId); });
     win.querySelector('.win-maximize').addEventListener('click', e => { e.stopPropagation(); toggleMaximize(appId); });
-    win.querySelector('.win-minimize').addEventListener('click', e => { e.stopPropagation(); minimizeWindow(appId); });
+    win.querySelector('.win-minimize').addEventListener('click', e => {e.stopPropagation(); toggleMinimizeWindow(appId);});
 
     titlebar.addEventListener('mousedown', e => {
         if (e.target.closest('.window-controls')) return;
@@ -576,90 +582,104 @@ function focusWindow(appId) {
     updateTaskbarButtons();
 }
 
-function animateMinimize(appId) {
+function toggleMinimizeWindow(appId) {
     const winData = openWindows[appId];
-    if (!winData || winData.minimized) return;
+    if (!winData) return;
     const win = winData.element;
     const btn = getDockIcon(appId);
-    if (!btn) { minimizeDirectly(appId); return; }
-    const winRect = win.getBoundingClientRect();
-    const btnRect = btn.getBoundingClientRect();
-    const targetX = btnRect.left + btnRect.width/2 - winRect.left - winRect.width/2;
-    const targetY = btnRect.top + btnRect.height/2 - winRect.top - winRect.height/2;
-    win.classList.add('animating-minimize');
-    win.style.transform = `translate(${targetX}px, ${targetY}px) scale(0.2)`;
-    win.style.opacity = '0';
-    const onEnd = () => {
-        win.removeEventListener('transitionend', onEnd);
-        win.classList.remove('animating-minimize');
-        win.style.transform = ''; win.style.opacity = ''; win.style.transition = '';
-        winData.minimized = true; win.style.display = 'none';
+
+    // Toggle logical state immediately
+    winData.minimized = !winData.minimized;
+    const isMin = winData.minimized;
+
+    if (isMin) {
         win.classList.remove('focused');
         if (focusedWindowApp === appId) focusedWindowApp = null;
-        updateTaskbarButtons();
-    };
-    win.addEventListener('transitionend', onEnd);
-}
+    }
+    updateTaskbarButtons();
 
-function animateRestore(appId) {
-    const winData = openWindows[appId];
-    if (!winData || !winData.minimized) return;
-    const win = winData.element;
-    const btn = getDockIcon(appId);
-    if (!btn) { restoreDirectly(appId); return; }
-
-    win.style.display = 'flex';
-
-    let targetLeft, targetTop, targetWidth, targetHeight;
-    if (winData.maximized) {
-        targetLeft = 0;
-        targetTop = 0;
-        targetWidth = window.innerWidth;
-        targetHeight = window.innerHeight - TASKBAR_HEIGHT;
-    } else {
-        targetLeft = winData.savedPos?.x ?? 100;
-        targetTop  = winData.savedPos?.y ?? 100;
-        targetWidth = winData.savedSize?.width ?? 400;
-        targetHeight = winData.savedSize?.height ?? 300;
+    if (winData.anim) {
+        winData.anim.reverse();
+        return;
     }
 
-    win.style.left = targetLeft + 'px';
-    win.style.top  = targetTop + 'px';
-    win.style.width = targetWidth + 'px';
-    win.style.height = targetHeight + 'px';
-    win.style.transition = 'none';
+    if (!btn) {
+        win.style.transform = '';
+        win.style.opacity = '';
+        if (isMin) {
+            win.style.display = 'none';
+        } else {
+            win.style.display = 'flex';
+            focusWindow(appId);
+        }
+        return;
+    }
+
+    // Compute the resting window geometry
+    let restLeft, restTop, restWidth, restHeight;
+    if (winData.maximized) {
+        restLeft = 0;
+        restTop = 0;
+        restWidth = window.innerWidth;
+        restHeight = window.innerHeight - TASKBAR_HEIGHT;
+    } else {
+        restLeft = winData.savedPos.x;
+        restTop = winData.savedPos.y;
+        restWidth = winData.savedSize.width;
+        restHeight = winData.savedSize.height;
+    }
 
     const btnRect = btn.getBoundingClientRect();
-    const startX = btnRect.left + btnRect.width / 2 - targetWidth / 2;
-    const startY = btnRect.top + btnRect.height / 2 - targetHeight / 2;
-    const translateX = startX - targetLeft;
-    const translateY = startY - targetTop;
+    const dx = (btnRect.left + btnRect.width / 2) - (restLeft + restWidth / 2);
+    const dy = (btnRect.top + btnRect.height / 2) - (restTop + restHeight / 2);
 
-    win.style.transform = `translate(${translateX}px, ${translateY}px) scale(0.2)`;
-    win.style.opacity = '0';
-    void win.offsetWidth;
+    const restTransform = 'translate(0px, 0px) scale(1)';
+    const dockTransform = `translate(${dx}px, ${dy}px) scale(0.2)`;
 
-    win.classList.add('animating-restore');
-    win.style.transition = 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease';
-    win.style.transform = 'translate(0, 0) scale(1)';
-    win.style.opacity = '1';
-    winData.minimized = false;
+    const fromTransform = isMin ? restTransform : dockTransform;
+    const toTransform = isMin ? dockTransform : restTransform;
+    const fromOpacity = isMin ? 1 : 0;
+    const toOpacity = isMin ? 0 : 1;
 
-    const onEnd = () => {
-        win.removeEventListener('transitionend', onEnd);
-        win.classList.remove('animating-restore');
-        win.style.transition = '';
-        win.style.transform = '';
-        if (winData.maximized) {
-            win.classList.add('maximized');
+    if (!isMin) {
+        win.style.transform = dockTransform;
+        win.style.opacity = '0';
+        win.style.display = 'flex';
+    }
+
+    win.style.pointerEvents = 'none';
+
+    const anim = win.animate(
+        [
+            { transform: fromTransform, opacity: fromOpacity },
+            { transform: toTransform, opacity: toOpacity }
+        ],
+        {
+            duration: 300,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            fill: 'forwards'
         }
-        focusWindow(appId);
-    };
-    win.addEventListener('transitionend', onEnd);
-}
+    );
+    winData.anim = anim;
 
-function minimizeWindow(appId) { animateMinimize(appId); }
-function restoreWindow(appId) { animateRestore(appId); }
+    anim.onfinish = () => {
+        if (winData.anim !== anim) return; // superseded
+        winData.anim = null;
+
+        win.style.transform = '';
+        win.style.opacity = '';
+        win.style.pointerEvents = '';
+        anim.cancel();
+
+        if (winData.minimized) {
+            win.style.display = 'none';
+        } else {
+            win.style.display = 'flex';
+            focusWindow(appId);
+        }
+        updateTaskbarButtons();
+    };
+}
 
 function toggleMaximize(appId) {
     const winData = openWindows[appId];
@@ -713,20 +733,6 @@ function closeWindow(appId) {
     }, 150);
 }
 
-function minimizeDirectly(appId) {
-    const winData = openWindows[appId]; if (!winData) return;
-    winData.minimized = true; winData.element.style.display = 'none';
-    winData.element.classList.remove('focused');
-    if (focusedWindowApp === appId) focusedWindowApp = null;
-    updateTaskbarButtons();
-}
-
-function restoreDirectly(appId) {
-    const winData = openWindows[appId]; if (!winData) return;
-    winData.minimized = false; winData.element.style.display = 'flex';
-    focusWindow(appId);
-}
-
 function initDock() {
     taskbarApps.innerHTML = '';
     ['about','projects','techstack','devlog','contact'].forEach(appId => {
@@ -741,11 +747,16 @@ function initDock() {
         iconDiv.style.webkitMaskImage = `url('${def.icon}')`;
         btn.appendChild(iconDiv);
         btn.addEventListener('click', () => {
-            if (openWindows[appId]) {
-                if (openWindows[appId].minimized) restoreWindow(appId);
-                else if (focusedWindowApp === appId) minimizeWindow(appId);
-                else focusWindow(appId);
-            } else launchApp(appId);
+            const winData = openWindows[appId];
+            if (winData) {
+                if (winData.anim || winData.minimized || focusedWindowApp === appId) {
+                    toggleMinimizeWindow(appId);
+                } else {
+                    focusWindow(appId);
+                }
+            } else {
+                launchApp(appId);
+            }
             closeStartMenu();
         });
         taskbarApps.appendChild(btn);
@@ -767,6 +778,8 @@ function updateTaskbarButtons() {
 const desktop = document.getElementById('desktop');
 const desktopIcons = document.getElementById('desktop-icons');
 
+let desktopIconsListenersBound = false;
+
 function initDesktopIcons() {
     desktopIcons.innerHTML = '';
     ['about','projects','techstack','devlog','contact'].forEach(appId => {
@@ -785,21 +798,25 @@ function initDesktopIcons() {
         icon.appendChild(label);
         desktopIcons.appendChild(icon);
     });
+    
+    if (!desktopIconsListenersBound) {
+        desktopIconsListenersBound = true;
 
-    desktopIcons.addEventListener('click', e => {
-        const icon = e.target.closest('.desktop-icon');
-        if (icon) {
-            document.querySelectorAll('.desktop-icon.selected').forEach(i => i.classList.remove('selected'));
-            icon.classList.add('selected');
-            closeStartMenu();
-            contextMenu.style.display = 'none';
-        }
-    });
+        desktopIcons.addEventListener('click', e => {
+            const icon = e.target.closest('.desktop-icon');
+            if (icon) {
+                document.querySelectorAll('.desktop-icon.selected').forEach(i => i.classList.remove('selected'));
+                icon.classList.add('selected');
+                closeStartMenu();
+                contextMenu.style.display = 'none';
+            }
+        });
 
-    desktopIcons.addEventListener('dblclick', e => {
-        const icon = e.target.closest('.desktop-icon');
-        if (icon) launchApp(icon.dataset.app);
-    });
+        desktopIcons.addEventListener('dblclick', e => {
+            const icon = e.target.closest('.desktop-icon');
+            if (icon) launchApp(icon.dataset.app);
+        });
+    }
 }
 
 desktop.addEventListener('mousedown', (e) => {
@@ -914,6 +931,8 @@ document.addEventListener('click', e => {
     }
 });
 
+let menuSearchBound = false;
+
 function initStartMenu() {
     const menuGrid = document.getElementById('menu-grid');
     menuGrid.innerHTML = '';
@@ -936,14 +955,17 @@ function initStartMenu() {
         });
         menuGrid.appendChild(item);
     });
-    document.getElementById('menu-search-input').addEventListener('input', e => {
-        const filter = e.target.value.toLowerCase();
-        menuGrid.querySelectorAll('.menu-grid-item').forEach(item => {
-            const appId = item.dataset.app;
-            const title = APP_DEFS[appId]?.title.toLowerCase() || '';
-            item.style.display = title.includes(filter) ? '' : 'none';
+    if (!menuSearchBound) {
+        menuSearchBound = true;
+        document.getElementById('menu-search-input').addEventListener('input', e => {
+            const filter = e.target.value.toLowerCase();
+            menuGrid.querySelectorAll('.menu-grid-item').forEach(item => {
+                const appId = item.dataset.app;
+                const title = APP_DEFS[appId]?.title.toLowerCase() || '';
+                item.style.display = title.includes(filter) ? '' : 'none';
+            });
         });
-    });
+    }
 }
 
 desktop.addEventListener('contextmenu', e => {
@@ -1348,7 +1370,7 @@ function preloadAssets() {
         .map(t => `assets/svg/tech/${t.icon}`)
         .filter(path => path);
 
-    const allAssets = [...fixedSvgs, ...uiImages, ...cursors, ...techIcons];
+    const allAssets = [...fixedSvgs, ...uiImages, ...(isMobile ? [] : cursors), ...techIcons];
 
     return Promise.all(
         allAssets.map(src => {
@@ -1416,7 +1438,12 @@ function buildMobileHomeIcons() {
     });
 }
 
+let mobileNavBound = false;
+
 function initMobileNav() {
+    if (mobileNavBound) return;
+    mobileNavBound = true;
+
     document.getElementById('mobile-btn-recents').addEventListener('click', () => {
         if (mobileState.recentsOpen) closeMobileRecents();
         else openMobileRecents();
@@ -1447,6 +1474,7 @@ function createMobileAppElement(appId) {
         <div class="mobile-app-header">${headerTitle}</div>
         <div class="mobile-app-content">${def.content()}</div>
     `;
+    el.style.display = 'none';
     mobileEls.appView.appendChild(el);
 
     if (appId === 'devlog') loadDevlogData(el);
@@ -1455,62 +1483,120 @@ function createMobileAppElement(appId) {
     return el;
 }
 
-function setMobileTransformOrigin(el, fromRect) {
-    const appRect = el.getBoundingClientRect();
-    if (!appRect.width || !appRect.height) {
-        return { scale: 0.15 };
-    }
-
-    const originX = ((fromRect.left + fromRect.width / 2 - appRect.left) / appRect.width) * 100;
-    const originY = ((fromRect.top + fromRect.height / 2 - appRect.top) / appRect.height) * 100;
-    const scale = Math.max(fromRect.width / appRect.width, 0.12);
-
-    el.style.transformOrigin = `${originX}% ${originY}%`;
-    return { scale };
-}
-
-function animateMobileAppIn(el, fromRect) {
-    if (!el.animate) return;
-    if (el.getAnimations) el.getAnimations().forEach(a => a.cancel());
-
-    const { scale } = setMobileTransformOrigin(el, fromRect);
-
-    const anim = el.animate(
-        [
-            { transform: `scale(${scale})`, opacity: 0.4 },
-            { transform: 'scale(1)', opacity: 1 }
-        ],
-        {
-            duration: 280,
-            easing: 'cubic-bezier(0.22, 0.9, 0.28, 1)' // smooth ease-out, no bounce
+function getMobileAppViewRect() {
+    const view = mobileEls.appView;
+    if (view) {
+        const rect = view.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+            return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
         }
-    );
-
-    anim.onfinish = () => {
-        el.style.transformOrigin = '';
+    }
+    const style = getComputedStyle(document.documentElement);
+    const statusH = parseFloat(style.getPropertyValue('--mobile-status-height')) || 30;
+    const navH = parseFloat(style.getPropertyValue('--mobile-nav-height')) || 56;
+    return {
+        left: 0,
+        top: statusH,
+        width: window.innerWidth,
+        height: window.innerHeight - statusH - navH
     };
 }
 
-function animateMobileAppOut(el, targetRect, onDone) {
-    if (!el.animate) { onDone && onDone(); return; }
-    if (el.getAnimations) el.getAnimations().forEach(a => a.cancel());
+function getMobilePoseFromRect(targetRect, viewRect) {
+    const scale = Math.max(targetRect.width / viewRect.width, 0.12);
+    const dx = (targetRect.left + targetRect.width / 2) - (viewRect.left + viewRect.width / 2);
+    const dy = (targetRect.top + targetRect.height / 2) - (viewRect.top + viewRect.height / 2);
+    return {
+        transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
+        opacity: 0.4,
+        scale
+    };
+}
 
-    const { scale } = setMobileTransformOrigin(el, targetRect);
+function getMobileCurrentPose(el) {
+    const cs = getComputedStyle(el);
+    const t = cs.transform;
+    const opacity = parseFloat(cs.opacity);
+
+    if (!t || t === 'none') {
+        return { transform: 'translate(0px, 0px) scale(1)', opacity: isNaN(opacity) ? 1 : opacity, scale: 1 };
+    }
+
+    const m = t.match(/matrix\(([^)]+)\)/);
+    if (!m) {
+        return { transform: t, opacity: isNaN(opacity) ? 1 : opacity, scale: 1 };
+    }
+
+    const parts = m[1].split(',').map(parseFloat);
+    const a = parts[0]; // scaleX
+    const e = parts[4]; // translateX
+    const f = parts[5]; // translateY
+
+    return {
+        transform: `translate(${e}px, ${f}px) scale(${a})`,
+        opacity: isNaN(opacity) ? 1 : opacity,
+        scale: a
+    };
+}
+
+function animateMobilePose(entry, fromPose, toPose, duration, onFinish) {
+    const el = entry.el;
+    const isOpening = toPose.scale === 1;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Put inline style at the start pose before cancelling the old animation,
+    // so removing its fill:forwards effect can't cause a visual jump.
+    el.style.transform = fromPose.transform === 'translate(0px, 0px) scale(1)' ? '' : fromPose.transform;
+    el.style.opacity = String(fromPose.opacity);
+
+    if (entry.anim) {
+        entry.anim.onfinish = null;
+        entry.anim.cancel();
+        entry.anim = null;
+    }
+    entry.animDirection = null;
+
+    if (reduceMotion || !el.animate) {
+        if (isOpening) {
+            el.style.transform = '';
+            el.style.opacity = '';
+        } else {
+            el.style.transform = toPose.transform;
+            el.style.opacity = String(toPose.opacity);
+        }
+        onFinish && onFinish();
+        return;
+    }
 
     const anim = el.animate(
         [
-            { transform: 'scale(1)', opacity: 1 },
-            { transform: `scale(${scale})`, opacity: 0.4 }
+            { transform: fromPose.transform, opacity: fromPose.opacity },
+            { transform: toPose.transform, opacity: toPose.opacity }
         ],
         {
-            duration: 220,
-            easing: 'cubic-bezier(0.4, 0, 0.6, 1)'
+            duration: Math.max(1, duration),
+            easing: isOpening ? 'cubic-bezier(0.22, 0.9, 0.28, 1)' : 'cubic-bezier(0.4, 0, 0.6, 1)',
+            fill: 'forwards'
         }
     );
 
+    entry.anim = anim;
+    entry.animDirection = isOpening ? 'open' : 'close';
+
     anim.onfinish = () => {
-        el.style.transformOrigin = '';
-        onDone && onDone();
+        if (entry.anim !== anim) return;
+        entry.anim = null;
+        entry.animDirection = null;
+
+        if (isOpening) {
+            el.style.transform = '';
+            el.style.opacity = '';
+        } else {
+            el.style.transform = toPose.transform;
+            el.style.opacity = String(toPose.opacity);
+        }
+        anim.cancel();
+        onFinish && onFinish();
     };
 }
 
@@ -1519,42 +1605,113 @@ function openMobileApp(appId, fromRect) {
     if (mobileState.recentsOpen) closeMobileRecents();
     if (!fromRect) fromRect = getMobileAppIconRect(appId);
 
-    // Hide other apps instantly
+    // Ensure the app view is measurable and interactive
+    mobileEls.appView.style.display = 'block';
+    mobileEls.appView.style.pointerEvents = '';
+
+    const viewRect = getMobileAppViewRect();
+
     mobileState.openApps.forEach((entry, id) => {
-        if (id !== appId) entry.el.style.display = 'none';
+        if (id === appId) return;
+
+        if (entry.anim) {
+            entry.anim.onfinish = null;
+            entry.anim.cancel();
+            entry.anim = null;
+        }
+        entry.animDirection = null;
+
+        entry.el.style.display = 'none';
+        entry.el.style.transform = '';
+        entry.el.style.opacity = '';
+        entry.el.style.pointerEvents = '';
     });
 
     let entry = mobileState.openApps.get(appId);
-    if (entry) {
-        if (entry.el.getAnimations) entry.el.getAnimations().forEach(a => a.cancel());
-        entry.minimizing = false;
-    } else {
+    if (!entry) {
         const el = createMobileAppElement(appId);
-        entry = { el, minimizing: false };
+        entry = { el, anim: null, animDirection: null };
         mobileState.openApps.set(appId, entry);
     }
 
-    mobileState.currentApp = appId;
-    entry.el.style.display = 'flex';
-    mobileEls.appView.style.display = 'block';
+    const el = entry.el;
 
-    animateMobileAppIn(entry.el, fromRect);
+    if (entry.animDirection === 'open') {
+        mobileState.currentApp = appId;
+        el.style.display = 'flex';
+        el.style.pointerEvents = '';
+        return;
+    }
+
+    const wasVisible = el.style.display === 'flex' || entry.animDirection === 'close';
+
+    if (!entry.anim && wasVisible && mobileState.currentApp === appId) {
+        mobileState.currentApp = appId;
+        el.style.display = 'flex';
+        el.style.pointerEvents = '';
+        return;
+    }
+
+    let fromPose;
+    if (entry.anim || wasVisible) {
+        fromPose = getMobileCurrentPose(el);
+    } else {
+        fromPose = getMobilePoseFromRect(fromRect, viewRect);
+    }
+
+    const hiddenScale = getMobilePoseFromRect(fromRect, viewRect).scale;
+    const startScale = fromPose.scale ?? hiddenScale;
+    const progress = Math.max(0, Math.min(1, (startScale - hiddenScale) / Math.max(1e-3, 1 - hiddenScale)));
+    const duration = Math.max(80, 280 * (1 - progress));
+
+    const fullPose = { transform: 'translate(0px, 0px) scale(1)', opacity: 1, scale: 1 };
+
+    mobileState.currentApp = appId;
+
+    el.style.transform = fromPose.transform === 'translate(0px, 0px) scale(1)' ? '' : fromPose.transform;
+    el.style.opacity = String(fromPose.opacity);
+    el.style.pointerEvents = '';
+    el.style.display = 'flex';
+
+    animateMobilePose(entry, fromPose, fullPose, duration, () => {
+        el.style.transform = '';
+        el.style.opacity = '';
+    });
 }
 
 function minimizeMobileApp(appId) {
     const entry = mobileState.openApps.get(appId);
-    if (!entry || mobileState.currentApp !== appId || entry.minimizing) return;
+    if (!entry || mobileState.currentApp !== appId) return;
+    if (entry.animDirection === 'close') return; // already minimizing
 
-    entry.minimizing = true;
     const el = entry.el;
+    const viewRect = getMobileAppViewRect();
     const iconRect = getMobileAppIconRect(appId);
+    const hiddenPose = getMobilePoseFromRect(iconRect, viewRect);
 
-    animateMobileAppOut(el, iconRect, () => {
-        entry.minimizing = false;
+    const fromPose = (entry.anim || el.style.display !== 'none')
+        ? getMobileCurrentPose(el)
+        : { transform: 'translate(0px, 0px) scale(1)', opacity: 1, scale: 1 };
+
+    const startScale = fromPose.scale ?? 1;
+    const hiddenScale = hiddenPose.scale;
+    const progress = Math.max(0, Math.min(1, (1 - startScale) / Math.max(1e-3, 1 - hiddenScale)));
+    const duration = Math.max(80, 220 * (1 - progress));
+
+    // Let taps pass through to home icons immediately while the app shrinks away
+    mobileEls.appView.style.pointerEvents = 'none';
+    el.style.pointerEvents = 'none';
+
+    animateMobilePose(entry, fromPose, hiddenPose, duration, () => {
+        el.style.pointerEvents = '';
         el.style.display = 'none';
+        el.style.transform = '';
+        el.style.opacity = '';
+
         if (mobileState.currentApp === appId) {
             mobileState.currentApp = null;
             mobileEls.appView.style.display = 'none';
+            mobileEls.appView.style.pointerEvents = '';
         }
         updateMobileRecentsUI();
     });
@@ -1563,12 +1720,21 @@ function minimizeMobileApp(appId) {
 function removeMobileApp(appId) {
     const entry = mobileState.openApps.get(appId);
     if (!entry) return;
-    if (entry.el.getAnimations) entry.el.getAnimations().forEach(a => a.cancel());
+
+    if (entry.anim) {
+        entry.anim.onfinish = null;
+        entry.anim.cancel();
+        entry.anim = null;
+    }
+    entry.animDirection = null;
+
     entry.el.remove();
     mobileState.openApps.delete(appId);
+
     if (mobileState.currentApp === appId) {
         mobileState.currentApp = null;
         mobileEls.appView.style.display = 'none';
+        mobileEls.appView.style.pointerEvents = '';
     }
     updateMobileRecentsUI();
 }
@@ -1687,51 +1853,40 @@ function updateMobileRecentsUI() {
 }
 
 function animateRecentsCardClose(card, onDone) {
-    const height = card.offsetHeight;
-    const style = getComputedStyle(card);
-    const marginBottom = parseFloat(style.marginBottom) || 0;
-    const paddingTop = parseFloat(style.paddingTop) || 0;
-    const paddingBottom = parseFloat(style.paddingBottom) || 0;
-
-    card.style.overflow = 'hidden';
     card.style.pointerEvents = 'none';
 
     const anim = card.animate(
         [
-            {
-                transform: 'translateX(0)',
-                opacity: 1,
-                maxHeight: height + 'px',
-                marginBottom: marginBottom + 'px',
-                paddingTop: paddingTop + 'px',
-                paddingBottom: paddingBottom + 'px',
-                borderTopWidth: '2px',
-                borderBottomWidth: '2px'
-            },
-            {
-                transform: 'translateX(110%)',
-                opacity: 0,
-                maxHeight: '0px',
-                marginBottom: '0px',
-                paddingTop: '0px',
-                paddingBottom: '0px',
-                borderTopWidth: '0px',
-                borderBottomWidth: '0px'
-            }
+            { transform: 'translateX(0)', opacity: 1 },
+            { transform: 'translateX(calc(-100% - 40px))', opacity: 0 }
         ],
-        { duration: 260, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
+        { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
     );
+
     anim.onfinish = () => { onDone && onDone(); };
+}
+
+function cleanupAllMobileApps() {
+    mobileState.openApps.forEach(entry => {
+        if (entry.anim) {
+            entry.anim.onfinish = null;
+            entry.anim.cancel();
+            entry.anim = null;
+        }
+        entry.animDirection = null;
+        entry.el.remove();
+    });
+    mobileState.openApps.clear();
+    mobileState.currentApp = null;
+    mobileEls.appView.style.display = 'none';
+    mobileEls.appView.style.pointerEvents = '';
 }
 
 function closeAllMobileApps() {
     const cards = Array.from(mobileEls.recentsCards.querySelectorAll('.recents-card'));
 
     if (cards.length === 0) {
-        mobileState.openApps.forEach(entry => entry.el.remove());
-        mobileState.openApps.clear();
-        mobileState.currentApp = null;
-        mobileEls.appView.style.display = 'none';
+        cleanupAllMobileApps();
         closeMobileRecents();
         return;
     }
@@ -1743,16 +1898,41 @@ function closeAllMobileApps() {
             animateRecentsCardClose(card, () => {
                 remaining--;
                 if (remaining === 0) {
-                    mobileState.openApps.forEach(entry => entry.el.remove());
-                    mobileState.openApps.clear();
-                    mobileState.currentApp = null;
-                    mobileEls.appView.style.display = 'none';
+                    cleanupAllMobileApps();
                     closeMobileRecents();
                     setTimeout(() => updateMobileRecentsUI(), 240);
                 }
             });
         }, i * 50);
     });
+}
+
+function handleViewportModeChange() {
+    const nextIsMobile = MOBILE_MQ.matches;
+    if (nextIsMobile === isMobile) return;
+
+    isMobile = nextIsMobile;
+    applyMobileBodyStyles();
+
+    if (!bootFinished) return;
+
+    // Dismiss transient desktop overlays
+    closeStartMenu();
+    contextMenu.style.display = 'none';
+    hideContribTooltip();
+
+    if (isMobile) {
+        closeMobileRecents();
+        initMobile();
+    } else {
+        initDesktop();
+    }
+}
+
+if (MOBILE_MQ.addEventListener) {
+    MOBILE_MQ.addEventListener('change', handleViewportModeChange);
+} else {
+    MOBILE_MQ.addListener(handleViewportModeChange); // older Safari
 }
 
 runBoot();

@@ -2082,7 +2082,7 @@ textarea,
 
 /* ----- Mobile media query ----- */
 
-@media (max-width: 900px), (pointer: coarse) and (hover: none) {
+@media (pointer: coarse) and (hover: none) {
     #mobile-os {
         display: block;
     }
@@ -2165,5 +2165,19 @@ textarea,
 
     .mobile-app .custom-send-btn:active {
         background-image: url('assets/ui/btn_click.png');
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #boot-screen,
+    #boot-screen .boot-logo,
+    #boot-screen .boot-logo-text,
+    #boot-lottie,
+    .window,
+    .desktop-icon,
+    .mobile-app,
+    #mobile-recents {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
     }
 }
