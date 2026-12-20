@@ -60,10 +60,9 @@
         if (mode === 'mobile' && mobileOs) {
             mobileOs.appendChild(fallingCanvas);
             mobileOs.appendChild(settleCanvas);
-
-            fallingCanvas.style.zIndex = '15';
-            fallingCanvas.style.opacity = String(MOBILE_FALLING_OPACITY);
-            settleCanvas.style.zIndex = '45';
+            fallingCanvas.style.zIndex = '5'; 
+            fallingCanvas.style.opacity = '1';
+            settleCanvas.style.zIndex = '45'; 
             settleCanvas.style.opacity = '1';
         } else {
             document.body.appendChild(fallingCanvas);
@@ -142,7 +141,7 @@
     function updateFlakes(dt) {
         windTime += dt;
         const wind = Math.sin(windTime * 0.25) * 14 + Math.sin(windTime * 0.11 + 1.7) * 6;
-        const fallingOpacity = mode === 'mobile' ? MOBILE_FALLING_OPACITY : 1;
+        const fallingOpacity = 1;
 
         const dockTop = dockRect ? dockRect.top : Infinity;
         const dockLeft = dockRect ? dockRect.left : 0;
