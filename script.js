@@ -1214,6 +1214,7 @@ function renderContributionGraph(container, { startDate, cells }) {
 }
 
 let contribTooltipEl = null;
+let contribPinnedCell = null;
 
 function ensureContribTooltip() {
     if (contribTooltipEl) return contribTooltipEl;
@@ -1223,10 +1224,12 @@ function ensureContribTooltip() {
     document.body.appendChild(el);
     contribTooltipEl = el;
 
-    // Hide when the page/window scrolls or the user clicks anywhere
     window.addEventListener('scroll', hideContribTooltip, true);
     window.addEventListener('resize', hideContribTooltip);
-    document.addEventListener('mousedown', hideContribTooltip);
+    document.addEventListener('pointerdown', (e) => {
+        if (e.target && e.target.closest && e.target.closest('.contrib-graph')) return;
+        hideContribTooltip();
+    });
 
     return el;
 }
@@ -1243,7 +1246,6 @@ function showContribTooltip(cell) {
     let left = rect.left + rect.width / 2 - tipRect.width / 2;
     let top = rect.top - tipRect.height - 8;
 
-    // Keep inside the viewport; flip below the cell if it would go off the top
     left = Math.max(pad, Math.min(left, window.innerWidth - tipRect.width - pad));
     if (top < pad) top = rect.bottom + 8;
     top = Math.min(top, window.innerHeight - tipRect.height - pad);
@@ -1254,21 +1256,64 @@ function showContribTooltip(cell) {
 
 function hideContribTooltip() {
     if (contribTooltipEl) contribTooltipEl.classList.remove('visible');
+    if (contribPinnedCell) {
+        contribPinnedCell.classList.remove('contrib-active');
+        contribPinnedCell = null;
+    }
+}
+
+function findNearestContribCell(graphEl, x, y, maxDist = 14) {
+    const cells = graphEl.querySelectorAll('.contrib-cell:not(.contrib-empty)');
+    let best = null;
+    let bestD2 = maxDist * maxDist;
+    for (const cell of cells) {
+        const r = cell.getBoundingClientRect();
+        const dx = x - (r.left + r.width / 2);
+        const dy = y - (r.top + r.height / 2);
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) {
+            bestD2 = d2;
+            best = cell;
+        }
+    }
+    return best;
 }
 
 function bindContribTooltip(container) {
-    if (isMobile) return;
     if (container.dataset.contribTooltipBound === '1') return;
     container.dataset.contribTooltipBound = '1';
 
+    // Desktop: hover
     container.addEventListener('mouseover', e => {
+        if (isMobile) return;
         const cell = e.target.closest('.contrib-cell');
         if (!cell || cell.classList.contains('contrib-empty') || !cell.dataset.tooltip) return;
         showContribTooltip(cell);
     });
 
     container.addEventListener('mouseout', e => {
+        if (isMobile) return;
         if (e.target.closest('.contrib-cell')) hideContribTooltip();
+    });
+
+    // Mobile: tap to pin/toggle
+    container.addEventListener('pointerdown', e => {
+        if (!isMobile) return;
+
+        let cell = e.target.closest('.contrib-cell');
+        if (!cell || cell.classList.contains('contrib-empty') || !cell.dataset.tooltip) {
+            cell = findNearestContribCell(container, e.clientX, e.clientY);
+        }
+        if (!cell || !cell.dataset.tooltip) return;
+
+        if (contribPinnedCell === cell) {
+            hideContribTooltip();
+        } else {
+            if (contribPinnedCell) contribPinnedCell.classList.remove('contrib-active');
+            contribPinnedCell = cell;
+            cell.classList.add('contrib-active');
+            showContribTooltip(cell);
+        }
     });
 }
 
@@ -1371,6 +1416,7 @@ function preloadAssets() {
         'assets/ui/small_btn.png',
         'assets/ui/small_btn_hover.png',
         'assets/ui/small_btn_click.png',
+        'assets/images/denji.png'
     ];
 
     const cursors = [
@@ -1622,6 +1668,7 @@ function animateMobilePose(entry, fromPose, toPose, duration, onFinish) {
 }
 
 function openMobileApp(appId, fromRect) {
+    hideContribTooltip();
     if (!APP_DEFS[appId]) return;
     if (mobileState.recentsOpen) closeMobileRecents();
     if (!fromRect) fromRect = getMobileAppIconRect(appId);
@@ -1701,6 +1748,7 @@ function openMobileApp(appId, fromRect) {
 }
 
 function minimizeMobileApp(appId) {
+    hideContribTooltip();
     const entry = mobileState.openApps.get(appId);
     if (!entry || mobileState.currentApp !== appId) return;
     if (entry.animDirection === 'close') return; // already minimizing
@@ -1739,6 +1787,7 @@ function minimizeMobileApp(appId) {
 }
 
 function removeMobileApp(appId) {
+    hideContribTooltip();
     const entry = mobileState.openApps.get(appId);
     if (!entry) return;
 
@@ -1789,6 +1838,7 @@ function mobileBackPress() {
 }
 
 function openMobileRecents() {
+    hideContribTooltip();
     updateMobileRecentsUI();
     mobileEls.recents.style.display = 'flex';
     mobileState.recentsOpen = true;
@@ -1805,6 +1855,7 @@ function openMobileRecents() {
 
 function closeMobileRecents() {
     if (!mobileState.recentsOpen) return;
+    hideContribTooltip();
     mobileState.recentsOpen = false;
 
     if (recentsAnim) recentsAnim.cancel();

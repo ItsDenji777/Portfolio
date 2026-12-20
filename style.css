@@ -1812,11 +1812,17 @@ textarea,
 }
 
 .mobile-app .contrib-graph {
+    touch-action: manipulation;
     width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 5px;
+}
+
+.mobile-app .contrib-cell.contrib-active {
+    outline: 1px solid var(--accent-light);
+    outline-offset: -1px;
 }
 
 .mobile-app .contrib-months {
