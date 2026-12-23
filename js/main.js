@@ -3,7 +3,8 @@ import { initSettings, subscribeSettings, getSetting } from './core/state.js';
 import { initWindowManager, launchAppById } from './core/window-manager.js';
 import { initMobile, openMobileApp } from './core/mobile.js';
 import { toggleCommandPalette, closeCommandPalette, isCommandPaletteOpen } from './core/command-palette.js';
-import { preloadAssets } from './shared/preload.js';
+import { preloadAssets, preloadTechIcons } from './shared/preload.js';
+import { fetchTechstack } from './shared/portfolio-data.js';
 import { hideContribTooltip } from './shared/contrib.js';
 
 import aboutApp from './apps/about.js';
@@ -188,9 +189,15 @@ function runBoot() {
     bootLottie.classList.add('visible');
 
     loadAppData()
-        .then(() => preloadAssets(isMobile, appData))
+        .then(() => preloadAssets(isMobile))
         .catch(error => console.error('[boot] Startup preparation failed:', error))
-        .finally(() => { appReady = true; maybeFinishBoot(); });
+        .finally(() => {
+            appReady = true;
+            maybeFinishBoot();
+            fetchTechstack()
+                .then(tech => preloadTechIcons(tech))
+                .catch(() => {});
+        });
 
     createLottie();
 
