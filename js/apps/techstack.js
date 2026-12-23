@@ -63,10 +63,19 @@ export default {
         }
 
         const techs = await fetchTechstack();
+
         if (loading) {
             loading.classList.add('fade-out');
             loading.style.display = 'none';
         }
+
+        if (techs === null) {
+            grid.innerHTML = '<p class="load-error">Failed to load. Close and reopen to retry.</p>';
+            void grid.offsetWidth;
+            grid.classList.add('slide-up');
+            return;
+        }
+
         renderTechstack(grid, techs);
         void grid.offsetWidth;
         grid.classList.add('slide-up');

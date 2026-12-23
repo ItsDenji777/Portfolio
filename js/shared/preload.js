@@ -1,4 +1,4 @@
-export function preloadAssets(isMobile, appData) {
+export function preloadAssets(isMobile) {
     const fixedSvgs = [
         'assets/svg/about.svg','assets/svg/aboutos.svg','assets/svg/close.svg',
         'assets/svg/contact.svg','assets/svg/devlog.svg','assets/svg/lock.svg',
@@ -30,18 +30,28 @@ export function preloadAssets(isMobile, appData) {
         'assets/cursors/sw-resize.png',
     ];
 
-    const techIcons = (appData.techstack || [])
-        .map(t => `assets/svg/tech/${t.icon}`)
-        .filter(Boolean);
-
     const allAssets = [
         ...fixedSvgs,
         ...uiImages,
         ...(isMobile ? [] : cursors),
-        ...techIcons,
     ];
 
     return Promise.all(allAssets.map(src => new Promise(resolve => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = () => resolve();
+        img.src = src;
+    })));
+}
+
+export function preloadTechIcons(techstack) {
+    if (!Array.isArray(techstack) || techstack.length === 0) return Promise.resolve();
+
+    const icons = techstack
+        .map(t => `assets/svg/tech/${t.icon}`)
+        .filter(Boolean);
+
+    return Promise.all(icons.map(src => new Promise(resolve => {
         const img = new Image();
         img.onload = resolve;
         img.onerror = () => resolve();
