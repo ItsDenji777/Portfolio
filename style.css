@@ -2639,3 +2639,11 @@ textarea,
     flex-direction: column;
     gap: 14px;
 }
+
+.load-error {
+    color: var(--red);
+    text-align: center;
+    padding: 20px;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+}

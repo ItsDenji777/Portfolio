@@ -15,7 +15,7 @@ export default {
                 <div class="devlog-timeline"></div>
             </div>`;
     },
-    mount(root) {
-        loadDevlogData(root);
+    async mount(root) {
+        await loadDevlogData(root);
     },
 };

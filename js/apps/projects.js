@@ -6,6 +6,7 @@ function renderProjects(list, projects) {
         list.innerHTML = '<p style="color:var(--text-dim); text-align:center; padding:20px;">No projects yet.</p>';
         return;
     }
+
     list.innerHTML = projects.map(p => `
         <a href="${escapeHtml(p.link || '#')}" target="_blank" rel="noopener noreferrer" class="project-card" style="text-decoration: none; color: inherit; display: block;">
             <h4>${escapeHtml(p.title)}</h4>
@@ -44,10 +45,19 @@ export default {
         }
 
         const projects = await fetchProjects();
+
         if (loading) {
             loading.classList.add('fade-out');
             loading.style.display = 'none';
         }
+
+        if (projects === null) {
+            list.innerHTML = '<p class="load-error">Failed to load. Close and reopen to retry.</p>';
+            void list.offsetWidth;
+            list.classList.add('slide-up');
+            return;
+        }
+
         renderProjects(list, projects);
         void list.offsetWidth;
         list.classList.add('slide-up');

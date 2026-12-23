@@ -3,9 +3,11 @@ import { initSettings, subscribeSettings, getSetting } from './core/state.js';
 import { initWindowManager, launchAppById } from './core/window-manager.js';
 import { initMobile, openMobileApp } from './core/mobile.js';
 import { toggleCommandPalette, closeCommandPalette, isCommandPaletteOpen } from './core/command-palette.js';
+import { prefetchProjects, prefetchTechstack } from './shared/portfolio-data.js';
+import { prefetchDevlog } from './shared/devlog.js';
 import { preloadAssets, preloadTechIcons } from './shared/preload.js';
-import { fetchTechstack } from './shared/portfolio-data.js';
 import { hideContribTooltip } from './shared/contrib.js';
+
 
 import aboutApp from './apps/about.js';
 import projectsApp from './apps/projects.js';
@@ -180,6 +182,13 @@ async function finishBoot() {
 
     void document.getElementById('desktop').offsetHeight;
     bootScreen.classList.add('hidden');
+    setTimeout(() => {
+        prefetchProjects();
+        setTimeout(() => {
+            prefetchTechstack().then(tech => { if (tech) preloadTechIcons(tech); });
+        }, 200);
+        setTimeout(() => { prefetchDevlog(); }, 400);
+    }, 100);
     document.body.style.cursor = 'default';
 }
 
@@ -194,9 +203,17 @@ function runBoot() {
         .finally(() => {
             appReady = true;
             maybeFinishBoot();
-            fetchTechstack()
-                .then(tech => preloadTechIcons(tech))
-                .catch(() => {});
+            setTimeout(() => {
+                prefetchProjects();
+                setTimeout(() => {
+                    prefetchTechstack().then(tech => {
+                        if (tech) preloadTechIcons(tech);
+                    });
+                }, 200);
+                setTimeout(() => {
+                    prefetchDevlog();
+                }, 400);
+            }, 100);
         });
 
     createLottie();
