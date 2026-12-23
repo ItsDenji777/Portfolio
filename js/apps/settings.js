@@ -26,8 +26,8 @@ export default {
                     <div class="settings-label">Wallpaper</div>
                     <div class="settings-wallpapers" data-setting="wallpaper">
                         <button class="wallpaper-opt" data-value="default"><span class="wp-preview wp-default"></span>Default</button>
-                        <button class="wallpaper-opt" data-value="second"><span class="wp-preview wp-second"></span>Wallpaper 2</button>
-                        <button class="wallpaper-opt" data-value="third"><span class="wp-preview wp-third"></span>Wallpaper 3</button>
+                        <button class="wallpaper-opt" data-value="second"><span class="wp-preview wp-second"></span>Christmas</button>
+                        <button class="wallpaper-opt" data-value="third"><span class="wp-preview wp-third"></span>Text Logo</button>
                     </div>
                 </div>
 

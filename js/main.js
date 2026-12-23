@@ -45,30 +45,36 @@ function applyMobileBodyStyles() {
 
 let appData = {};
 
+const API = 'https://denjios-api.denjisworkspace.workers.dev';
+
 async function loadAppData() {
     try {
-        const [aboutRes, projectsRes, techstackRes, aboutosRes] = await Promise.all([
+        const [aboutRes, aboutosRes] = await Promise.all([
             fetch('data/about.json'),
-            fetch('data/projects.json'),
-            fetch('data/techstack.json'),
             fetch('data/aboutos.json'),
         ]);
         appData.about = await aboutRes.json();
-        appData.projects = await projectsRes.json();
-        appData.techstack = await techstackRes.json();
         appData.aboutos = await aboutosRes.json();
     } catch (err) {
         console.error('Failed to load app data:', err);
-        appData.about = { name: 'User', bio: '', avatarIcon: 'assets/svg/about.svg', skills: [] };
-        appData.projects = [];
-        appData.techstack = [];
+        appData.about = {
+            name: 'User',
+            bio: '',
+            avatarIcon: 'assets/svg/about.svg',
+            skills: [],
+        };
         appData.aboutos = {
-            title: 'DenjiOS', version: 'v1.0',
+            title: 'DenjiOS',
+            version: 'v1.0',
             description: 'A desktop‑style portfolio interface…',
             footer: 'Built with<img class="love" src="assets/svg/heart.svg">by Denji',
             systemInfo: [],
         };
     }
+
+    // Initialize empty arrays; apps will populate lazily on mount
+    appData.projects = appData.projects || [];
+    appData.techstack = appData.techstack || [];
 
     try {
         const res = await fetch('data/aboutos-mobile.json');

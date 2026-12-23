@@ -2595,3 +2595,47 @@ textarea,
 .social-btn {
     text-decoration: none;
 }
+
+/* ---------- Shared app loading state ---------- */
+
+.projects-loading,
+.techstack-loading {
+    background: var(--window-bg-alt);
+    padding: 20px;
+    text-align: center;
+    border: 1px dashed var(--border);
+    margin-top: 5px;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.projects-loading p,
+.techstack-loading p {
+    color: var(--text-dim);
+    margin: 8px 0;
+    letter-spacing: 0.4px;
+}
+
+.projects-loading.fade-out,
+.techstack-loading.fade-out {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.projects-list,
+.tech-grid {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.projects-list.slide-up,
+.tech-grid.slide-up {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.projects-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
