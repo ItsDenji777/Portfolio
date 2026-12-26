@@ -19,7 +19,7 @@ export default {
                     ${data.skills.map(skill => `<span class="skill-tag">${escapeHtml(skill)}</span>`).join('')}
                 </div>
                 <div class="contrib-section">
-                    <div class="contrib-header"><span class="contrib-count">…</span> Contributions in the last 6 months:</div>
+                    <div class="contrib-header"><span class="contrib-count">…</span> Contributions in the last 7 months:</div>
                     <div class="contrib-graph"><div class="contrib-loading">Loading…</div></div>
                 </div>
             </div>`;
