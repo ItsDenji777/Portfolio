@@ -1,13 +1,13 @@
-import { registerApp, getAllApps, getApp } from './core/registry.js';
+import { registerApp, getApp } from './core/registry.js';
 import { initSettings, subscribeSettings, getSetting } from './core/state.js';
 import { initWindowManager, launchAppById } from './core/window-manager.js';
 import { initMobile, openMobileApp } from './core/mobile.js';
 import { toggleCommandPalette, closeCommandPalette, isCommandPaletteOpen } from './core/command-palette.js';
-import { prefetchProjects, prefetchTechstack } from './shared/portfolio-data.js';
-import { prefetchDevlog } from './shared/devlog.js';
 import { preloadAssets, preloadTechIcons } from './shared/preload.js';
 import { hideContribTooltip } from './shared/contrib.js';
-
+import { prefetchProjects, prefetchTechstack } from './shared/portfolio-data.js';
+import { prefetchDevlog } from './shared/devlog.js';
+import { initPixelScrollbars } from './shared/pixel-scrollbar.js';
 
 import aboutApp from './apps/about.js';
 import projectsApp from './apps/projects.js';
@@ -17,7 +17,7 @@ import contactApp from './apps/contact.js';
 import aboutosApp from './apps/aboutos.js';
 import settingsApp from './apps/settings.js';
 
-/* register all apps */
+/* ---------- register all apps ---------- */
 
 [aboutApp, projectsApp, techstackApp, devlogApp, contactApp, aboutosApp, settingsApp].forEach(registerApp);
 
@@ -29,7 +29,7 @@ for (const [id, opts] of Object.entries(overrides)) {
     if (app) Object.assign(app, opts);
 }
 
-/* device mode */
+/* ---------- device mode ---------- */
 
 const MOBILE_MQ = window.matchMedia('(pointer: coarse) and (hover: none)');
 let isMobile = MOBILE_MQ.matches;
@@ -44,11 +44,9 @@ function applyMobileBodyStyles() {
     }
 }
 
-/* app data */
+/* ---------- app data ---------- */
 
 let appData = {};
-
-const API = 'https://denjios-api.denjisworkspace.workers.dev';
 
 async function loadAppData() {
     try {
@@ -75,7 +73,6 @@ async function loadAppData() {
         };
     }
 
-    // Initialize empty arrays; apps will populate lazily on mount
     appData.projects = appData.projects || [];
     appData.techstack = appData.techstack || [];
 
@@ -87,7 +84,7 @@ async function loadAppData() {
     }
 }
 
-/* shared context for app lifecycle */
+/* ---------- shared context for app lifecycle ---------- */
 
 function createContext(platform, appId, rootEl) {
     return {
@@ -119,7 +116,7 @@ function openAppFromAnywhere(appId) {
 
 window.__denjiOpenApp = openAppFromAnywhere;
 
-/* boot sequence */
+/* ---------- boot sequence ---------- */
 
 const bootScreen = document.getElementById('boot-screen');
 const bootLogo = document.getElementById('boot-logo');
@@ -181,14 +178,8 @@ async function finishBoot() {
     }
 
     void document.getElementById('desktop').offsetHeight;
+    initPixelScrollbars();
     bootScreen.classList.add('hidden');
-    setTimeout(() => {
-        prefetchProjects();
-        setTimeout(() => {
-            prefetchTechstack().then(tech => { if (tech) preloadTechIcons(tech); });
-        }, 200);
-        setTimeout(() => { prefetchDevlog(); }, 400);
-    }, 100);
     document.body.style.cursor = 'default';
 }
 
@@ -203,6 +194,8 @@ function runBoot() {
         .finally(() => {
             appReady = true;
             maybeFinishBoot();
+
+            // Staggered API cache warm-up
             setTimeout(() => {
                 prefetchProjects();
                 setTimeout(() => {
@@ -224,7 +217,7 @@ function runBoot() {
     }, 8000);
 }
 
-/* live mode switch */
+/* ---------- live mode switch ---------- */
 
 function handleViewportModeChange() {
     const nextIsMobile = MOBILE_MQ.matches;
@@ -248,7 +241,7 @@ function handleViewportModeChange() {
 if (MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener('change', handleViewportModeChange);
 else MOBILE_MQ.addListener(handleViewportModeChange);
 
-/* clock */
+/* ---------- clock ---------- */
 
 function updateClock() {
     const now = new Date();
@@ -261,7 +254,7 @@ function updateClock() {
 updateClock();
 setInterval(updateClock, 1000);
 
-/* keyboard: command palette + Escape */
+/* ---------- keyboard: command palette + Escape ---------- */
 
 document.addEventListener('keydown', (e) => {
     if (!bootFinished) return;
@@ -283,17 +276,42 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-/* seasonal snow gate */
+/* ---------- seasonal effects / snow gate ---------- */
 
 function isSnowSeason(now = new Date()) {
     return now.getMonth() === 11 && now.getDate() >= 20;
 }
 
+function stopSnow() {
+    if (window.__denjiSnowStop) {
+        try { window.__denjiSnowStop(); } catch {}
+    }
+    document.querySelectorAll('.snow-canvas').forEach(c => c.remove());
+    const script = document.getElementById('snow-script');
+    if (script) script.remove();
+    window.__denjiSnowLoaded = false;
+    window.__denjiSnowStop = null;
+}
+
 function maybeLoadSnow() {
-    const force = new URLSearchParams(window.location.search).has('snow');
-    const seasonalEnabled = getSetting('seasonal') !== false;
-    if (!force && (!seasonalEnabled || !isSnowSeason())) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const forceQuery = new URLSearchParams(window.location.search).has('snow');
+    const effectsEnabled = getSetting('effectsEnabled') !== false;
+    const seasonalMode = getSetting('seasonal') || 'auto';
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let shouldRun = false;
+    if (forceQuery) {
+        shouldRun = true;
+    } else if (effectsEnabled) {
+        if (seasonalMode === 'on') shouldRun = true;
+        else if (seasonalMode === 'auto') shouldRun = isSnowSeason();
+    }
+
+    if (!shouldRun || reducedMotion) {
+        stopSnow();
+        return;
+    }
+
     if (document.getElementById('snow-script')) return;
 
     const script = document.createElement('script');
@@ -303,27 +321,18 @@ function maybeLoadSnow() {
     document.head.appendChild(script);
 }
 
-/* settings init + live effects */
+/* ---------- settings init + live effects ---------- */
 
 initSettings();
 
-subscribeSettings((key, value) => {
-    if (key === 'seasonal') {
-        if (!value) {
-            if (window.__denjiSnowStop) window.__denjiSnowStop();
-            document.querySelectorAll('.snow-canvas').forEach(c => c.remove());
-            const script = document.getElementById('snow-script');
-            if (script) script.remove();
-            window.__denjiSnowLoaded = false;
-            window.__denjiSnowStop = null;
-        } else {
-            maybeLoadSnow();
-        }
+subscribeSettings((key) => {
+    if (key === 'seasonal' || key === 'effectsEnabled') {
+        maybeLoadSnow();
     }
 });
 
 maybeLoadSnow();
 
-/* boot */
+/* ---------- boot ---------- */
 
 runBoot();
