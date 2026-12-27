@@ -1,4 +1,5 @@
 import { getAllApps, getAppTitle } from './registry.js';
+import { refreshPixelScrollbar } from '../shared/pixel-scrollbar.js';
 
 let paletteEl = null;
 let inputEl = null;
@@ -59,6 +60,7 @@ function ensurePalette() {
         </div>
     `;
     document.body.appendChild(paletteEl);
+    requestAnimationFrame(() => refreshPixelScrollbar(listEl));
 
     inputEl = paletteEl.querySelector('#cp-input');
     listEl = paletteEl.querySelector('#cp-list');
@@ -136,6 +138,7 @@ function renderResults(query, resetIndex = true) {
 
     if (filtered.length === 0) {
         listEl.innerHTML = `<div class="cp-empty">No matches for "${q}"</div>`;
+        refreshPixelScrollbar(listEl);
         return;
     }
 
@@ -153,4 +156,6 @@ function renderResults(query, resetIndex = true) {
 
     const active = listEl.querySelector('.cp-item.active');
     if (active) active.scrollIntoView({ block: 'nearest' });
+
+    refreshPixelScrollbar(listEl);
 }

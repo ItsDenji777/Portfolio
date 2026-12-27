@@ -61,8 +61,6 @@ body {
     color: var(--text-main);
     letter-spacing: 0.3px;
     background-color: #1d1d2d;
-    scrollbar-width: auto;
-    scrollbar-color: var(--accent) var(--surface1);
 }
 
 #wallpaper {
@@ -370,15 +368,20 @@ lottie-player {
 
 .window-content::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
+    border-radius: 0;
 }
 
 .window-content::-webkit-scrollbar-track {
     background: transparent;
+    border: 1px solid var(--surface2);
+    border-radius: 0;
 }
 
 .window-content::-webkit-scrollbar-thumb {
     background: var(--surface2);
-    border-radius: 3px;
+    border: 1px solid var(--border);
+    border-radius: 0;
 }
 
 .resize-handle {
@@ -1388,37 +1391,26 @@ lottie-player {
 ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
+    border-radius: 0;
 }
 
 ::-webkit-scrollbar-track {
     background: var(--surface1);
     border: 1px solid var(--surface2);
-    margin-right: 2px;
-    image-rendering: pixelated;
+    border-radius: 0;
 }
 
 ::-webkit-scrollbar-thumb {
     background: var(--accent);
     border: 1px solid var(--accent-light);
-    image-rendering: pixelated;
+    border-radius: 0;
     min-height: 20px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-    background: var(--accent-light);
-}
-
-::-webkit-scrollbar-thumb:active {
-    background: #5a3fa0;
-}
-
-::-webkit-scrollbar-corner {
-    background: var(--surface1);
-}
-
-::-webkit-scrollbar-button {
-    display: none;
-}
+::-webkit-scrollbar-thumb:hover { background: var(--accent-light); }
+::-webkit-scrollbar-thumb:active { background: #5a3fa0; }
+::-webkit-scrollbar-corner { background: var(--surface1); border-radius: 0; }
+::-webkit-scrollbar-button { display: none; border-radius: 0; }
 
 /* ---------- Custom Cursors ---------- */
 
@@ -2240,10 +2232,10 @@ textarea,
 /* ----- Settings app ----- */
 
 .settings-content {
-    padding: 20px;
+    padding: 18px 20px 20px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 14px;
 }
 
 .settings-content h3 {
@@ -2256,6 +2248,59 @@ textarea,
     background: var(--window-bg-alt);
     border: 2px solid var(--border);
     padding: 12px 14px;
+}
+
+/* Effects group: tab bulge on top-left, switch centered on top line */
+
+.settings-group[data-group="effects"] {
+    position: relative;
+    margin-top: 30px;
+    padding: 22px 14px 14px;
+}
+
+.settings-group-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 12px;
+    height: 0;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* Bulge tab: borders on top/left/right, no bottom border */
+
+.settings-group-header .settings-label {
+    position: absolute;
+    left: 10px;
+    bottom: 0;
+    margin: 0;
+    padding: 1px 5px 2px;
+    background: var(--window-bg-alt);
+    border: 2px solid var(--border);
+    border-bottom: none;
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 14px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    pointer-events: auto;
+}
+
+/* Master switch centered on the top border line */
+
+.settings-group-header .master-toggle {
+    position: absolute;
+    right: 0;
+    top: -13px;
+    width: 48px;
+    height: 24px;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: none;
+    pointer-events: auto;
 }
 
 .settings-label {
@@ -2289,7 +2334,7 @@ textarea,
     font-size: 11px;
     letter-spacing: 0.5px;
     cursor: pointer;
-    transition: border-color 0.15s, color 0.15s;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 
 .settings-opt:hover {
@@ -2322,7 +2367,7 @@ textarea,
     font-size: 10px;
     letter-spacing: 0.4px;
     cursor: pointer;
-    transition: border-color 0.15s, color 0.15s;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 
 .wallpaper-opt:hover {
@@ -2347,6 +2392,8 @@ textarea,
 .wp-second { background: url('assets/wallpaper2.png') center/cover; }
 .wp-third { background: url('assets/wallpaper3.png') center/cover; }
 
+/* Master Effects toggle */
+
 .settings-toggle {
     width: 48px;
     height: 24px;
@@ -2354,6 +2401,7 @@ textarea,
     background: transparent;
     border: none;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .toggle-track {
@@ -2363,7 +2411,8 @@ textarea,
     background: var(--surface2);
     border: 1px solid var(--border);
     position: relative;
-    transition: background 0.2s;
+    transition: background 0.2s, border-color 0.2s;
+    box-sizing: border-box;
 }
 
 .settings-toggle.on .toggle-track {
@@ -2388,8 +2437,128 @@ textarea,
 .settings-hint {
     font-size: 10px;
     color: var(--overlay0);
-    margin-top: 8px;
+    margin-top: 10px;
+    margin-bottom: 0;
     letter-spacing: 0.3px;
+}
+
+/* ----- 3-state Effect Slider ----- */
+
+.effect-row {
+    margin-top: 4px;
+}
+
+.effect-slider {
+    --slider-w: 72px;
+    --slider-h: 26px;
+    --thumb-size: 18px;
+    position: relative;
+    width: var(--slider-w);
+    height: var(--slider-h);
+    flex-shrink: 0;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.effect-slider:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.effect-slider.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.effect-slider-track {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--border);
+    box-sizing: border-box;
+    overflow: hidden;
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* State backgrounds:
+   off  -> transparent / none
+   auto -> main accent color
+   on   -> main accent color + bright inner border */
+
+.effect-slider[data-state="off"] .effect-slider-track {
+    background: transparent;
+    border-color: var(--border);
+}
+
+.effect-slider[data-state="auto"] .effect-slider-track {
+    background: var(--accent);
+    border-color: var(--accent-light);
+}
+
+.effect-slider[data-state="on"] .effect-slider-track {
+    background: var(--accent);
+    border-color: var(--accent-light);
+    box-shadow: 0 0 0 1px var(--accent-light);
+}
+
+.effect-slider-thumb {
+    position: absolute;
+    top: 3px;
+    left: 2px;
+    width: var(--thumb-size);
+    height: var(--thumb-size);
+    background: var(--text-main);
+    z-index: 2;
+    transition: transform 0.16s ease;
+    will-change: transform;
+    pointer-events: none;
+}
+
+.effect-slider.dragging .effect-slider-thumb {
+    transition: none;
+}
+
+/* 3 snap stops: 0px / 24px / 48px */
+
+.effect-slider[data-state="off"] .effect-slider-thumb { transform: translateX(0px); }
+.effect-slider[data-state="auto"] .effect-slider-thumb { transform: translateX(24px); }
+.effect-slider[data-state="on"] .effect-slider-thumb { transform: translateX(48px); }
+
+/* Vertical divider nubs between the 3 stop slots */
+
+.effect-stop-dot {
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 10px;
+    transform: translateY(-50%);
+    background: var(--overlay0);
+    opacity: 0.55;
+    z-index: 1;
+    pointer-events: none;
+    transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.effect-stop-dot[data-stop="0"] { left: 22px; }
+.effect-stop-dot[data-stop="1"] { left: 46px; }
+.effect-stop-dot[data-stop="2"] { display: none; }
+
+.effect-slider[data-state="off"] .effect-stop-dot {
+    background: var(--overlay0);
+    opacity: 0.55;
+}
+
+.effect-slider[data-state="auto"] .effect-stop-dot {
+    background: rgba(0, 0, 0, 0.35);
+    opacity: 1;
+}
+
+.effect-slider[data-state="on"] .effect-stop-dot {
+    background: rgba(255, 255, 255, 0.85);
+    opacity: 1;
 }
 
 /* ----- Command palette ----- */
@@ -2419,6 +2588,7 @@ textarea,
 }
 
 .cp-box {
+    position: relative;
     width: min(560px, calc(100vw - 32px));
     background: var(--surface0);
     border: 1px solid var(--border);
@@ -2651,4 +2821,50 @@ textarea,
     padding: 20px;
     font-size: 12px;
     letter-spacing: 0.4px;
+}
+
+/* ----- Sharp custom pixel scrollbar (Chrome + Firefox) ----- */
+
+.pixel-scrollbar-host {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+
+.pixel-scrollbar-host::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+.pixel-scrollbar-track {
+    position: absolute;
+    right: 0;
+    width: 8px;
+    background: var(--surface1);
+    border-left: 1px solid var(--surface2);
+    box-sizing: border-box;
+    z-index: 25;
+    display: none;
+    pointer-events: auto;
+    border-radius: 0;
+}
+
+.pixel-scrollbar-thumb {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background: var(--accent);
+    box-sizing: border-box;
+    border-radius: 0;
+    cursor: pointer;
+    min-height: 20px;
+    transition: background 0.1s;
+}
+
+.pixel-scrollbar-thumb:hover {
+    background: var(--accent-light);
+}
+
+.pixel-scrollbar-thumb:active {
+    background: #5a3fa0;
 }

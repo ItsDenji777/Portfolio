@@ -1,11 +1,13 @@
 const STORAGE_KEY = 'denjios:settings';
 
 const DEFAULTS = {
-    theme: 'dark',         // 'dark' | 'light'
-    seasonal: true,        // snow in season
-    wallpaper: 'default',  // 'default' | 'dusk' | 'grid'
+    theme: 'dark',          // 'dark' | 'light'
+    seasonal: 'auto',       // 'off' | 'auto' | 'on'
+    effectsEnabled: true,   // master switch
+    wallpaper: 'default',   // 'default' | 'second' | 'third'
 };
 
+const SEASONAL_STATES = ['off', 'auto', 'on'];
 let state = { ...DEFAULTS };
 const listeners = new Set();
 
@@ -16,6 +18,17 @@ function load() {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
             state = { ...DEFAULTS, ...parsed };
+
+            // Migrate legacy boolean seasonal -> 3-state
+            if (typeof state.seasonal === 'boolean') {
+                state.seasonal = state.seasonal ? 'auto' : 'off';
+            }
+            if (!SEASONAL_STATES.includes(state.seasonal)) {
+                state.seasonal = 'auto';
+            }
+            if (typeof state.effectsEnabled !== 'boolean') {
+                state.effectsEnabled = true;
+            }
         }
     } catch (err) {
         console.warn('[state] Failed to load settings:', err);
@@ -40,7 +53,10 @@ export function getSetting(key) {
 
 export function setSetting(key, value) {
     if (!(key in DEFAULTS)) return;
+    if (key === 'seasonal' && !SEASONAL_STATES.includes(value)) return;
+    if (key === 'effectsEnabled' && typeof value !== 'boolean') return;
     if (state[key] === value) return;
+
     state[key] = value;
     save();
     applySetting(key, value);
@@ -65,7 +81,6 @@ const WALLPAPERS = {
 function applySetting(key, value) {
     if (key === 'theme') applyTheme(value);
     if (key === 'wallpaper') applyWallpaper(value);
-    // 'seasonal' is read by snow gate on load / toggle event
 }
 
 export function applyTheme(theme) {
@@ -76,7 +91,6 @@ export function applyWallpaper(name) {
     const bg = WALLPAPERS[name] || WALLPAPERS.default;
     document.documentElement.style.setProperty('--wallpaper', bg);
 }
-
 
 export function applyAllSettings() {
     applyTheme(state.theme);
