@@ -1420,7 +1420,8 @@ body,
 #taskbar,
 #taskbar-guard,
 #context-menu,
-#boot-screen {
+#boot-screen,
+.pixel-scrollbar-track {
     cursor: url('assets/cursors/default-alt-dark.png') 4 1, auto;
 }
 
@@ -1435,7 +1436,8 @@ button,
 .menu-grid-item,
 .window-controls button,
 .contact-content button,
-.footer-icon {
+.footer-icon,
+.pixel-scrollbar-track > .pixel-scrollbar-thumb {
     cursor: url('assets/cursors/pointer-dark.png') 4 1, pointer;
 }
 

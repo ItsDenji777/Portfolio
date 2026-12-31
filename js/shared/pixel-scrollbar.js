@@ -39,8 +39,19 @@ function attachPixelScrollbar(el) {
 
     el.classList.add('pixel-scrollbar-host');
 
+    const isWindowHost = host.classList.contains('window');
+    const isMobileHomeHost = host.id === 'mobile-os';
+
     const track = document.createElement('div');
     track.className = 'pixel-scrollbar-track';
+
+    if (isWindowHost) {
+        // Below .resize-handle (z-index: 5) so window edges stay resizable
+        track.style.zIndex = '4';
+    } else if (isMobileHomeHost) {
+        // Above home (1), below app view (10) and recents (20)
+        track.style.zIndex = '2';
+    }
 
     const thumb = document.createElement('div');
     thumb.className = 'pixel-scrollbar-thumb';
@@ -50,6 +61,10 @@ function attachPixelScrollbar(el) {
     let dragging = false;
     let dragStartY = 0;
     let dragStartScrollTop = 0;
+
+    function getTrackHeight() {
+        return track.offsetHeight;
+    }
 
     function update() {
         const contentH = el.clientHeight;
@@ -62,13 +77,14 @@ function attachPixelScrollbar(el) {
 
         track.style.display = 'block';
         track.style.top = el.offsetTop + 'px';
-        track.style.height = el.offsetHeight + 'px';
         track.style.left = (el.offsetLeft + el.offsetWidth - TRACK_WIDTH) + 'px';
 
         const trackH = el.offsetHeight;
+        track.style.height = trackH + 'px';
+
         const thumbH = Math.max(20, Math.round((contentH / scrollH) * trackH));
         const maxScroll = scrollH - contentH;
-        const maxThumbTravel = trackH - thumbH;
+        const maxThumbTravel = Math.max(0, trackH - thumbH);
 
         const ratio = maxScroll > 0 ? el.scrollTop / maxScroll : 0;
         const thumbTop = Math.round(ratio * maxThumbTravel);
@@ -98,7 +114,7 @@ function attachPixelScrollbar(el) {
         if (!dragging) return;
         const contentH = el.clientHeight;
         const scrollH = el.scrollHeight;
-        const trackH = el.offsetHeight;
+        const trackH = getTrackHeight();
         const thumbH = Math.max(20, Math.round((contentH / scrollH) * trackH));
         const maxThumbTravel = Math.max(1, trackH - thumbH);
         const maxScroll = Math.max(1, scrollH - contentH);
@@ -123,7 +139,7 @@ function attachPixelScrollbar(el) {
         const clickY = e.clientY - rect.top;
         const contentH = el.clientHeight;
         const scrollH = el.scrollHeight;
-        const trackH = el.offsetHeight;
+        const trackH = getTrackHeight();
         const thumbH = Math.max(20, Math.round((contentH / scrollH) * trackH));
         const maxThumbTravel = Math.max(1, trackH - thumbH);
         const maxScroll = Math.max(1, scrollH - contentH);
