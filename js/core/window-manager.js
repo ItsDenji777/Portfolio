@@ -51,6 +51,12 @@ export function initWindowManager({ data, createContext }) {
         }
     });
 
+    document.addEventListener('mousedown', e => {
+        if (contextMenu.style.display === 'none') return;
+        if (contextMenu.contains(e.target)) return;
+        contextMenu.style.display = 'none';
+    });
+
     const desktop = document.getElementById('desktop');
     desktop.addEventListener('contextmenu', e => {
         e.preventDefault();
@@ -226,6 +232,7 @@ function initStartMenu() {
 function openStartMenu() {
     startMenu.classList.add('open');
     startBtn.classList.add('active');
+    contextMenu.style.display = 'none';
     document.getElementById('menu-search-input').value = '';
     startMenu.querySelectorAll('.menu-grid-item').forEach(item => item.style.display = '');
 }
