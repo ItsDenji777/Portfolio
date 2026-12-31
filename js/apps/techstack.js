@@ -1,5 +1,6 @@
 import { escapeHtml } from '../shared/dom.js';
 import { fetchTechstack, getCachedTechstack } from '../shared/portfolio-data.js';
+import { preloadTechIcons } from '../shared/preload.js';
 
 function renderTechstack(grid, techs) {
     if (!techs || techs.length === 0) {
@@ -55,6 +56,8 @@ export default {
 
         const cached = getCachedTechstack();
         if (cached !== null) {
+            // Wait for all icons to finish loading/decoding before showing
+            await preloadTechIcons(cached);
             if (loading) loading.style.display = 'none';
             renderTechstack(grid, cached);
             void grid.offsetWidth;
@@ -64,16 +67,23 @@ export default {
 
         const techs = await fetchTechstack();
 
-        if (loading) {
-            loading.classList.add('fade-out');
-            loading.style.display = 'none';
-        }
-
         if (techs === null) {
+            if (loading) {
+                loading.classList.add('fade-out');
+                loading.style.display = 'none';
+            }
             grid.innerHTML = '<p class="load-error">Failed to load. Close and reopen to retry.</p>';
             void grid.offsetWidth;
             grid.classList.add('slide-up');
             return;
+        }
+
+        // Wait for icons to finish loading/decoding before showing
+        await preloadTechIcons(techs);
+
+        if (loading) {
+            loading.classList.add('fade-out');
+            loading.style.display = 'none';
         }
 
         renderTechstack(grid, techs);
